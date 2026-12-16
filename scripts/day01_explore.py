@@ -34,6 +34,8 @@ for effort in ["low", "high"]:
         print(f"effort={effort:5} out_tokens={r.output_tokens:5} latency={r.latency_s:5}s list_cost=${r.list_cost_usd}")
     except openai.BadRequestError as e:
         print(f"effort={effort}: rejected by this model → {e.message}")
+    except (openai.InternalServerError, openai.RateLimitError) as e:
+        print(f"effort={effort}: provider unavailable ({e.status_code}), retry later")
 
 print("\n=== Experiment 3: temperature ===")
 creative = "Invent a name for a payments startup. Reply with the name only."
