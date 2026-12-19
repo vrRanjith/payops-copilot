@@ -1,11 +1,22 @@
-from fastapi import FastAPI, HTTPException
+import json
+import time
+
+import openai
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+from app import idempotency
+from app.config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 from app.extract import ExtractionError, extract_issue
+from app.llm import ask
 from app.schemas import PaymentIssue
 
-app = FastAPI(title="Payops Copilot")
+app = FastAPI(title="PayOps Copilot")
+async_client = openai.AsyncOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, timeout=60.0, max_retries=2)
 
+
+# ---------- Day 2: extraction ----------
 class ExtractRequest(BaseModel):
     text: str
 
@@ -16,3 +27,65 @@ def extract(req: ExtractRequest) -> PaymentIssue:
         return extract_issue(req.text)
     except ExtractionError as e:
         raise HTTPException(status_code=422, detail=str(e))
+
+
+# ---------- Day 4: streaming + idempotent chat ----------
+class ChatRequest(BaseModel):
+    message: str
+
+
+@app.post("/chat/stream")
+async def chat_stream(req: ChatRequest):
+    async def events():
+        start = time.perf_counter()
+        first_token_at = None
+        finish_reason, usage = None, None
+        try:
+            stream = await async_client.chat.completions.create(
+                model=LLM_MODEL, max_tokens=8000, stream=True,
+                stream_options={"include_usage": True},
+                messages=[{"role": "user", "content": req.message}],
+            )
+            async for chunk in stream:
+                if chunk.usage:  # the final chunk carries usage
+                    usage = chunk.usage
+                if not chunk.choices:
+                    continue
+                choice = chunk.choices[0]
+                if choice.delta.content:
+                    if first_token_at is None:
+                        first_token_at = time.perf_counter() - start
+                    yield f"data: {json.dumps({'type': 'text', 'text': choice.delta.content})}\n\n"
+                if choice.finish_reason:
+                    finish_reason = choice.finish_reason
+            yield "data: " + json.dumps({
+                "type": "done",
+                "finish_reason": finish_reason,
+                "output_tokens": usage.completion_tokens if usage else None,
+                "ttft_s": round(first_token_at or 0, 2),
+                "total_s": round(time.perf_counter() - start, 2),
+            }) + "\n\n"
+        except openai.APIError as e:
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream")
+
+
+@app.post("/chat")
+def chat(req: ChatRequest, idempotency_key: str = Header(...)):
+    body = req.model_dump()
+    try:
+        stored = idempotency.begin(idempotency_key, idempotency.request_hash(body))
+    except idempotency.IdempotencyConflict as e:
+        raise HTTPException(status_code=e.status_code, detail=e.detail)
+    if stored is not None:
+        return JSONResponse(stored, headers={"Idempotent-Replayed": "true"})
+
+    try:
+        result = ask(req.message)
+    except Exception:
+        idempotency.abandon(idempotency_key)  # let the client retry
+        raise
+    response = {"answer": result.text, "list_cost_usd": result.list_cost_usd, "model": result.model}
+    idempotency.complete(idempotency_key, response)
+    return response
