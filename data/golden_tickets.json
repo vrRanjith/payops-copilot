@@ -1,0 +1,123 @@
+
+[
+  {
+    "ticket": "Hi, my customer paid Rs 499 but the payment failed. The transaction ID is pay_Nx81kQ. Please check.",
+    "expected": {
+      "gateway": "razorpay",
+      "issue_type": "payment_failed",
+      "urgency": "high",
+      "transaction_id": "pay_Nx81kQ",
+      "amount": 499.0,
+      "currency": "INR",
+      "summary": "Customer reports a failed payment of Rs 499 despite attempting to pay."
+    }
+  },
+  {
+    "ticket": "My Stripe payment of $120 was successful but I have not received the money in my bank account. Payment ID is pi_3AbC789.",
+    "expected": {
+      "gateway": "stripe",
+      "issue_type": "other",
+      "urgency": "medium",
+      "transaction_id": "pi_3AbC789",
+      "amount": 120.0,
+      "currency": "USD",
+      "summary": "Customer reports that funds from a successful Stripe payment have not reached their bank account."
+    }
+  },
+  {
+    "ticket": "Maine Razorpay se Rs 2500 pay karne ki 3 baar koshish ki, lekin teeno baar payment fail ho gaya. Please isko jaldi resolve karo. Payment ID: pay_Rz4567.",
+    "expected": {
+      "gateway": "razorpay",
+      "issue_type": "payment_failed",
+      "urgency": "high",
+      "transaction_id": "pay_Rz4567",
+      "amount": 2500.0,
+      "currency": "INR",
+      "summary": "Customer reports three failed attempts to make a Rs 2500 payment through Razorpay."
+    }
+  },
+  {
+    "ticket": "A customer was charged twice for the same order of Rs 999. Both payments went through. Transaction ID: pay_Dup123.",
+    "expected": {
+      "gateway": "razorpay",
+      "issue_type": "duplicate_charge",
+      "urgency": "high",
+      "transaction_id": "pay_Dup123",
+      "amount": 999.0,
+      "currency": "INR",
+      "summary": "Customer reports being charged twice for the same Rs 999 order."
+    }
+  },
+  {
+    "ticket": "My refund of $75 was initiated 8 days ago through Stripe, but I still haven't received it. Charge ID: ch_123XYZ.",
+    "expected": {
+      "gateway": "stripe",
+      "issue_type": "refund_delayed",
+      "urgency": "medium",
+      "transaction_id": "ch_123XYZ",
+      "amount": 75.0,
+      "currency": "USD",
+      "summary": "Customer reports that a $75 Stripe refund initiated 8 days ago has not arrived."
+    }
+  },
+  {
+    "ticket": "I am unable to access my payment dashboard. It keeps showing an authentication error whenever I log in.",
+    "expected": {
+      "gateway": "unknown",
+      "issue_type": "other",
+      "urgency": "low",
+      "transaction_id": null,
+      "amount": null,
+      "currency": null,
+      "summary": "Customer cannot access the payment dashboard due to an authentication error."
+    }
+  },
+  {
+    "ticket": "My payment failed and I also haven't received the refund for my previous transaction. Please help. Razorpay payment ID: pay_Multi789.",
+    "expected": {
+      "gateway": "razorpay",
+      "issue_type": "payment_failed",
+      "urgency": "high",
+      "transaction_id": "pay_Multi789",
+      "amount": null,
+      "currency": null,
+      "summary": "Customer reports a failed payment and an outstanding refund for a previous transaction."
+    }
+  },
+  {
+  "ticket": "YE KYA WORST PAYMENT SERVICE HAI!!! Do din se koi reply nahi kar raha hai. Mujhe bas apni monthly transaction report download karni hai. Please batao kaise karu.",
+  "expected": {
+    "gateway": "unknown",
+    "issue_type": "other",
+    "urgency": "low",
+    "transaction_id": null,
+    "amount": null,
+    "currency": null,
+    "summary": "Customer requests assistance downloading their monthly transaction report."
+  }
+  },
+  {
+    "ticket": "My Stripe payment of $250 failed yesterday. Can you investigate why? I don't have the transaction ID with me.",
+    "expected": {
+      "gateway": "stripe",
+      "issue_type": "payment_failed",
+      "urgency": "high",
+      "transaction_id": null,
+      "amount": 250.0,
+      "currency": "USD",
+      "summary": "Customer reports a failed Stripe payment of $250 and requests an investigation."
+    }
+  },
+  {
+    "ticket": "I paid 49900 paise through Razorpay, but my order is still showing as unpaid. Please check the payment. Payment ID: pay_Paise456.",
+    "expected": {
+      "gateway": "razorpay",
+      "issue_type": "webhook_missing",
+      "urgency": "medium",
+      "transaction_id": "pay_Paise456",
+      "amount": 499.0,
+      "currency": "INR",
+      "summary": "Customer reports that a payment of Rs 499 was made but the order still shows as unpaid."
+    }
+  }
+]

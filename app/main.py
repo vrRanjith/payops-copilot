@@ -2,7 +2,7 @@ import json
 import time
 
 import openai
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -16,20 +16,22 @@ app = FastAPI(title="PayOps Copilot")
 async_client = openai.AsyncOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, timeout=60.0, max_retries=2)
 
 
-# ---------- Day 2: extraction ----------
+
 class ExtractRequest(BaseModel):
     text: str
 
 
 @app.post("/extract", response_model=PaymentIssue)
-def extract(req: ExtractRequest) -> PaymentIssue:
+def extract(req: ExtractRequest, response: Response) -> PaymentIssue:
     try:
-        return extract_issue(req.text)
+        issue, prompt_id = extract_issue(req.text)
     except ExtractionError as e:
         raise HTTPException(status_code=422, detail=str(e))
+    response.headers["X-Prompt-Id"] = prompt_id
+    return issue
 
 
-# ---------- Day 4: streaming + idempotent chat ----------
+
 class ChatRequest(BaseModel):
     message: str
 

@@ -31,7 +31,7 @@ def list_cost_usd(model: str, input_tokens: int, output_tokens: int) -> float:
 
 
 def ask(prompt: str, system: str | None = None, reasoning_effort: str | None = REASONING_EFFORT,
-        temperature: float | None = None, max_tokens: int = 8000) -> LLMResult:
+        temperature: float | None = None, max_tokens: int = 8000, prompt_id: str | None = None) -> LLMResult:
     messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
     optional = {}
     if reasoning_effort:
@@ -54,11 +54,11 @@ def ask(prompt: str, system: str | None = None, reasoning_effort: str | None = R
         latency_s=latency,
         finish_reason=choice.finish_reason
     )
-    _log(result, prompt)
+    _log(result, prompt, prompt_id)
     return result
 
 
-def _log(result:LLMResult, prompt: str) -> None:
+def _log(result:LLMResult, prompt: str, prompt_id: str | None = None) -> None:
     LOG_FILE.parent.mkdir(exist_ok=True)
     record = {"ts": datetime.now(timezone.utc).isoformat(), "prompt_preview": prompt[:80],**asdict(result)}
     with LOG_FILE.open("a", encoding="utf-8") as f:
