@@ -30,12 +30,14 @@ flowchart LR
 | Prompts as code | Versioned prompt files, hash-based ids logged per call |
 
 ## Measured results
+
 | Experiment | Result |
 |---|---|
-| Prompt v1 → v2 (10 labeled tickets) | issue_type <a>/10 → <b>/10 ... |
-| Prompt caching (projected at list price, 10K calls/day) | $<x> → $<y> per day |
-| TTFT vs total latency | <t1>s vs <t2>s |
-| Circuit breaker | outage latency <a>s → <b>s after the circuit opened |
+| Prompt v1 → v2 (10 hand-labeled tickets) | urgency 4/10 → 8/10 · issue_type 3/10 → 10/10 (after fixing labels) |
+| Eval hygiene | First run showed issue_type 3/10; 6 of 7 failures were invalid labels. Added a schema check for the golden set. |
+| Circuit breaker (simulated outage) | ~12–15s per request → ~2.6s once the circuit opened |
+| TTFT vs total latency (streaming) | 0.48s vs 1.2s (Day 4 measurements) |
+| Prompt caching | Gemini's OpenAI-compatible layer doesn't report cached tokens (None), so caching couldn't be verified; it needs the native API. Projected input cost at list price, 10K calls/day × 3,110 input tokens: $7.78 → $1.03 per day (projection, not measured; output cost excluded). |
 
 ## Run it
 uv sync · copy .env.example to .env and set LLM_BASE_URL / LLM_API_KEY / LLM_MODEL (any OpenAI-compatible provider) · uv run uvicorn app.main:app --reload
