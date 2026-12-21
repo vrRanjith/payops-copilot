@@ -1,15 +1,23 @@
 # Python-generated files
 __pycache__/
-*.py[oc]
+*.py[cod]
 build/
 dist/
 wheels/
-*.egg-info
+*.egg-info/
 
 # Virtual environments
-.venv
+.venv/
+venv/
+env/
 
-# Secrets and local data (never commit)
+# Secrets and local data
 .env
+.env.*
+!.env.example
 logs/
 *.db
+
+# Week 2 - Documents and vector database
+data/docs/public/
+qdrant_storage/
