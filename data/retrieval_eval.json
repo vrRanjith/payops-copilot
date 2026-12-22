@@ -104,5 +104,35 @@
     "question": "Customer ka payment kat gaya hai par order abhi bhi pending dikha raha hai, kya check karein?",
     "tenant_id": "acme",
     "expected_sources": ["tenants/acme/runbook-orders-stuck-pending.md"]
+  },
+  {
+    "question": "order_88412_attempt_1",
+    "tenant_id": "acme",
+    "expected_sources": ["public/stripe-idempotent-requests.md"]
+  },
+  {
+    "question": "refund_order_9812_1",
+    "tenant_id": "acme",
+    "expected_sources": ["public/razorpay-refunds.md"]
+  },
+  {
+    "question": "charge_for_pending_refund_disputed",
+    "tenant_id": "acme",
+    "expected_sources": ["public/stripe-refunds.md"]
+  },
+  {
+    "question": "grahak ne bank mein complaint kar di hai paise katne ki",
+    "tenant_id": "globex",
+    "expected_sources": ["public/stripe-disputes.md"]
+  },
+  {
+    "question": "What do we do when a shopper's plastic expired and the money cannot go back to it?",
+    "tenant_id": "globex",
+    "expected_sources": ["tenants/globex/runbook-refund-stuck-processing.md"]
+  },
+  {
+    "question": "meray grahak ke account se do baar paise kat gaye hain ek hi order ke",
+    "tenant_id": "acme",
+    "expected_sources": ["tenants/acme/runbook-duplicate-charges.md"]
   }
 ]
