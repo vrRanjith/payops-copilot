@@ -7,11 +7,12 @@ from app.rag.chunking import load_corpus
 from app.rag.retrieve import search
 
 # Each config is one way of retrieving: a function (question, tenant_id, k) -> hits.
-
 CONFIGS = {
     "dense": lambda q, t, k: search(q, t, mode="dense", k=k),
     "sparse": lambda q, t, k: search(q, t, mode="sparse", k=k),
     "hybrid": lambda q, t, k: search(q, t, mode="hybrid", k=k),
+    "hybrid+rerank": lambda q, t, k: search(q, t, mode="hybrid", k=k, rerank=True),
+    "mmr": lambda q, t, k: search(q, t, k=k, mmr=True),
 }
 
 parser = argparse.ArgumentParser()
