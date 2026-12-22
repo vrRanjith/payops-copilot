@@ -1,0 +1,108 @@
+[
+  {
+    "question": "What causes payment_intent_unexpected_state in Stripe?",
+    "tenant_id": "acme",
+    "expected_sources": ["public/stripe-error-codes.md"]
+  },
+  {
+    "question": "What does upi_collect_expired mean in Razorpay?",
+    "tenant_id": "globex",
+    "expected_sources": ["public/razorpay-error-codes.md"]
+  },
+  {
+    "question": "When does Stripe return idempotency_key_in_use and what HTTP status code is it?",
+    "tenant_id": "acme",
+    "expected_sources": [
+      "public/stripe-idempotent-requests.md",
+      "public/stripe-error-codes.md"
+    ]
+  },
+  {
+    "question": "What is the difference between warning_needs_response and needs_response in Stripe disputes?",
+    "tenant_id": "globex",
+    "expected_sources": ["public/stripe-disputes.md"]
+  },
+  {
+    "question": "What does speed_processed returning normal mean when I requested optimum on a Razorpay refund?",
+    "tenant_id": "acme",
+    "expected_sources": ["public/razorpay-refunds.md"]
+  },
+  {
+    "question": "A shopper returned an item last week and says the money still hasn't shown up on their credit card bill. How long does that take and what tracking number can we give them for their bank?",
+    "tenant_id": "acme",
+    "expected_sources": ["public/stripe-refunds.md"]
+  },
+  {
+    "question": "Why does cryptographic header verification fail if my server parses the incoming JSON body and converts it back into a string before checking?",
+    "tenant_id": "globex",
+    "expected_sources": ["public/razorpay-webhooks.md"]
+  },
+  {
+    "question": "If our backend retries a failed POST call with the exact same unique request token two days later, will Stripe block the duplicate or treat it as a fresh transaction?",
+    "tenant_id": "acme",
+    "expected_sources": ["public/stripe-idempotent-requests.md"]
+  },
+  {
+    "question": "How many business days after a customer pays does the cash actually land in our merchant bank account for local versus overseas buyers?",
+    "tenant_id": "globex",
+    "expected_sources": ["public/razorpay-settlements.md"]
+  },
+  {
+    "question": "When a cardholder contests a transaction with their issuer, how many days do we have to upload proof before we automatically lose the funds?",
+    "tenant_id": "acme",
+    "expected_sources": ["public/stripe-disputes.md"]
+  },
+  {
+    "question": "What internal endpoint do we call to manually reconcile a stuck order in Acme, and when do we page #acme-payments-oncall?",
+    "tenant_id": "acme",
+    "expected_sources": ["tenants/acme/runbook-orders-stuck-pending.md"]
+  },
+  {
+    "question": "We rotated our webhook secret and are seeing ERR_ACME_SIG_MISMATCH 401 errors. What env flag enables dual-secret validation and what is the secret cache TTL?",
+    "tenant_id": "acme",
+    "expected_sources": ["tenants/acme/runbook-webhook-signature-failures.md"]
+  },
+  {
+    "question": "During a duplicate charge investigation at Acme, what refund reason code should we pass and above what dollar amount do we need Finance Lead sign-off?",
+    "tenant_id": "acme",
+    "expected_sources": ["tenants/acme/runbook-duplicate-charges.md"]
+  },
+  {
+    "question": "Globex's bank payout didn't arrive by 2 PM today. What is our rolling reserve threshold and above what batch amount must we escalate to the Treasury Director?",
+    "tenant_id": "globex",
+    "expected_sources": ["tenants/globex/runbook-settlement-delays.md"]
+  },
+  {
+    "question": "A refund has been stuck in PROCESSING in Globex's OMS for over 48 hours. How often does globex-refund-poller run and where do we route expired card failures?",
+    "tenant_id": "globex",
+    "expected_sources": ["tenants/globex/runbook-refund-stuck-processing.md"]
+  },
+  {
+    "question": "webhook broken 401 after key change help",
+    "tenant_id": "acme",
+    "expected_sources": ["tenants/acme/runbook-webhook-signature-failures.md"]
+  },
+  {
+    "question": "customer charged twice same order what do i do",
+    "tenant_id": "acme",
+    "expected_sources": ["tenants/acme/runbook-duplicate-charges.md"]
+  },
+  {
+    "question": "payout late missing bank money today",
+    "tenant_id": "globex",
+    "expected_sources": [
+      "tenants/globex/runbook-settlement-delays.md",
+      "public/razorpay-settlements.md"
+    ]
+  },
+  {
+    "question": "Razorpay refund kab tak aayega customer ke account mein normal vs instant?",
+    "tenant_id": "acme",
+    "expected_sources": ["public/razorpay-refunds.md"]
+  },
+  {
+    "question": "Customer ka payment kat gaya hai par order abhi bhi pending dikha raha hai, kya check karein?",
+    "tenant_id": "acme",
+    "expected_sources": ["tenants/acme/runbook-orders-stuck-pending.md"]
+  }
+]

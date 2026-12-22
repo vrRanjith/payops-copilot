@@ -17,7 +17,7 @@ EMBED_DOC_TEMPLATE = os.getenv("EMBED_DOC_TEMPLATE", "title: {title} | text: {te
 
 # vector database
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
-COLLECTIONS = os.getenv("RAG_COLLECTION", "docs")
+COLLECTION = os.getenv("RAG_COLLECTION", "docs")
 
 # Corpus
 DOCS_DIR = os.getenv("DOCS_DIR", "data/docs")
