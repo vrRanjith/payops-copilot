@@ -4,6 +4,7 @@ import time
 
 from app.rag import settings
 from app.rag.chunking import load_corpus
+from app.rag.query_transform import multi_query_search
 from app.rag.retrieve import search
 
 # Each config is one way of retrieving: a function (question, tenant_id, k) -> hits.
@@ -13,6 +14,8 @@ CONFIGS = {
     "hybrid": lambda q, t, k: search(q, t, mode="hybrid", k=k),
     "hybrid+rerank": lambda q, t, k: search(q, t, mode="hybrid", k=k, rerank=True),
     "mmr": lambda q, t, k: search(q, t, k=k, mmr=True),
+    "multi-query": lambda q, t, k: multi_query_search(q, t, k=k),
+    "contextual": lambda q, t, k: search(q, t, mode="hybrid", k=k, collection="docs_ctx"),
 }
 
 parser = argparse.ArgumentParser()
@@ -23,7 +26,7 @@ args = parser.parse_args()
 
 dataset = json.load(open("data/retrieval_eval.json", encoding="utf-8"))
 
-# 1) Validate the labels first, a label that can't be right makes every score wrong.
+# 1) Validate the labels first (the Day 6 lesson): a label that can't be right makes every score wrong.
 sources = {c.source: c.tenant_id for c in load_corpus(settings.DOCS_DIR)}
 problems = []
 for i, item in enumerate(dataset):
