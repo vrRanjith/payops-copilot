@@ -10,11 +10,11 @@ from app import idempotency
 from app.config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 from app.extract import ExtractionError, extract_issue
 from app.llm import ask
+from app.rag.answer import RAGAnswer, answer_question
 from app.schemas import PaymentIssue
 
 app = FastAPI(title="PayOps Copilot")
 async_client = openai.AsyncOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, timeout=60.0, max_retries=2)
-
 
 
 class ExtractRequest(BaseModel):
@@ -29,7 +29,6 @@ def extract(req: ExtractRequest, response: Response) -> PaymentIssue:
         raise HTTPException(status_code=422, detail=str(e))
     response.headers["X-Prompt-Id"] = prompt_id
     return issue
-
 
 
 class ChatRequest(BaseModel):
@@ -49,7 +48,7 @@ async def chat_stream(req: ChatRequest):
                 messages=[{"role": "user", "content": req.message}],
             )
             async for chunk in stream:
-                if chunk.usage:  # the final chunk carries usage
+                if chunk.usage:
                     usage = chunk.usage
                 if not chunk.choices:
                     continue
@@ -86,8 +85,20 @@ def chat(req: ChatRequest, idempotency_key: str = Header(...)):
     try:
         result = ask(req.message)
     except Exception:
-        idempotency.abandon(idempotency_key)  # let the client retry
+        idempotency.abandon(idempotency_key)
         raise
     response = {"answer": result.text, "list_cost_usd": result.list_cost_usd, "model": result.model}
     idempotency.complete(idempotency_key, response)
     return response
+
+
+# answers over the docs, with citations
+class AskRequest(BaseModel):
+    question: str
+
+
+@app.post("/ask", response_model=RAGAnswer)
+def ask_docs(req: AskRequest, x_tenant_id: str = Header(...)) -> RAGAnswer:
+    # STAND-IN FOR REAL AUTH: here the client sends X-Tenant-Id, so a caller could claim any tenant.
+    # In production the tenant comes from a verified token
+    return answer_question(req.question, tenant_id=x_tenant_id)
