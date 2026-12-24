@@ -8,13 +8,13 @@ Week 1: the **LLM gateway**, the production layer between the product and the mo
 flowchart LR
     Client -->|REST / SSE| API[FastAPI]
     API --> IDEM[(Idempotency store)]
-    API --> EXT[Extraction\nstructured outputs + business rules]
-    API --> AGENT[Tool-calling loop\ntenant-scoped, read-only tools]
-    EXT --> GW[Gateway / FallbackRouter\ncircuit breaker]
+    API --> EXT["Extraction<br/>structured outputs + business rules"]
+    API --> AGENT["Tool-calling loop<br/>tenant-scoped, read-only tools"]
+    EXT --> GW["Gateway / FallbackRouter<br/>circuit breaker"]
     AGENT --> GW
-    GW --> CLOUD[Cloud LLM\nGemini via OpenAI-compatible API]
+    GW --> CLOUD["Cloud LLM<br/>Gemini via OpenAI-compatible API"]
     GW --> OLLAMA[Local model via Ollama]
-    GW --> LOG[(Call log: tokens, cost,\nlatency, prompt_id)]
+    GW --> LOG[("Call log: tokens, cost,<br/>latency, prompt_id")]
 ```
 
 ## What's implemented
@@ -49,24 +49,25 @@ Week 2: RAG over gateway docs · Week 3: eval harness + CI gate · Week 4: agent
 
 ## Week 2: Docs Knowledge Service (RAG)
 
+```mermaid
 flowchart LR
     subgraph Ingestion
-      D["docs/public + docs/tenants"] --> C["Markdown-aware chunker<br/>content-hash IDs"]
+      D["docs/public + docs/tenants"] --> C["Markdown-aware chunker<br/>content-hash ids"]
       C --> E["Embeddings<br/>OpenAI-compatible API, local by default"]
-      C --> B["BM25 sparse"]
-      E --> Q[("Qdrant<br/>dense + BM25<br/>tenant index")]
+      C --> B[BM25 sparse]
+      E --> Q[("Qdrant<br/>dense + bm25<br/>tenant index")]
       B --> Q
-      S["Sync job<br/>add / delete by hash"] --> Q
+      S["sync job<br/>add / delete by hash"] --> Q
     end
-
     U["Client<br/>X-Tenant-Id"] --> A["/ask"]
-    A --> R["Hybrid search<br/>tenant pre-filter<br/>RRF fusion"]
+    A --> R["Hybrid search, tenant pre-filter<br/>RRF fusion"]
     R --> Q
-    R --> RR["Cross-encoder rerank"]
-    RR --> G{"Score gate"}
+    R --> RR[Cross-encoder rerank]
+    RR --> G{Score gate}
     G -->|low| N["I don't know"]
     G -->|ok| L["LLM via gateway<br/>structured answer + citations"]
     L --> V["Citation validation<br/>+1 corrective retry"]
+```
 
 | Capability | Detail |
 |---|---|
