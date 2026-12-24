@@ -49,25 +49,24 @@ Week 2: RAG over gateway docs · Week 3: eval harness + CI gate · Week 4: agent
 
 ## Week 2: Docs Knowledge Service (RAG)
 
-```mermaid
 flowchart LR
     subgraph Ingestion
-      D[docs/public + docs/tenants] --> C[Markdown-aware chunker\ncontent-hash ids]
-      C --> E[Embeddings\nOpenAI-compatible API, local by default]
-      C --> B[BM25 sparse]
-      E --> Q[(Qdrant\ndense + bm25\ntenant index)]
+      D["docs/public + docs/tenants"] --> C["Markdown-aware chunker<br/>content-hash IDs"]
+      C --> E["Embeddings<br/>OpenAI-compatible API, local by default"]
+      C --> B["BM25 sparse"]
+      E --> Q[("Qdrant<br/>dense + BM25<br/>tenant index")]
       B --> Q
-      S[sync job\nadd / delete by hash] --> Q
+      S["Sync job<br/>add / delete by hash"] --> Q
     end
-    U[Client\nX-Tenant-Id] --> A[/ask]
-    A --> R[Hybrid search, tenant pre-filter\nRRF fusion]
+
+    U["Client<br/>X-Tenant-Id"] --> A["/ask"]
+    A --> R["Hybrid search<br/>tenant pre-filter<br/>RRF fusion"]
     R --> Q
-    R --> RR[Cross-encoder rerank]
-    RR --> G{Score gate}
-    G -->|low| N[I don't know]
-    G -->|ok| L[LLM via gateway\nstructured answer + citations]
-    L --> V[Citation validation\n+1 corrective retry]
-```
+    R --> RR["Cross-encoder rerank"]
+    RR --> G{"Score gate"}
+    G -->|low| N["I don't know"]
+    G -->|ok| L["LLM via gateway<br/>structured answer + citations"]
+    L --> V["Citation validation<br/>+1 corrective retry"]
 
 | Capability | Detail |
 |---|---|
