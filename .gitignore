@@ -21,3 +21,10 @@ logs/
 # Week 2 - Documents and vector database
 data/docs/public/
 qdrant_storage/
+
+
+
+# Week 3: raw traces (large; the labeled CSVs in evals/labels/ ARE committed)
+evals/traces/
+# Week 3: practice files
+scratch/

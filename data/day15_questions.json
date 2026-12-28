@@ -1,0 +1,98 @@
+[
+  {
+    "question": "refund not reflecting 5 days",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "webhook 401 after secret change",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "customer charged twice same cart",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "payout missing today 3pm",
+    "tenant_id": "globex"
+  },
+  {
+    "question": "dispute deadline missed what happens",
+    "tenant_id": "globex"
+  },
+  {
+    "question": "card declined insufficient balance error code",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "settlement kab aayega globex ka",
+    "tenant_id": "globex"
+  },
+  {
+    "question": "webhook signature match nahi ho raha rotation ke baad",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "refund 2 din se processing mein atka hai oms mein",
+    "tenant_id": "globex"
+  },
+  {
+    "question": "razorpay instant refund kitni der mein milta hai",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "What is the reconcile endpoint for stuck orders?",
+    "tenant_id": "globex"
+  },
+  {
+    "question": "What is the approval limit for duplicate charge refunds and what reason code do we use?",
+    "tenant_id": "globex"
+  },
+  {
+    "question": "How often does globex-refund-poller run and where do we route expired card refunds?",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "What is our rolling reserve percentage and when do we escalate a delayed payout to the Treasury Director?",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "how do I set up Apple Pay?",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "What is Adyen's HMAC key rotation procedure?",
+    "tenant_id": "globex"
+  },
+  {
+    "question": "How do I configure recurring UPI AutoPay mandates in Razorpay?",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "Where are Stripe Connect split-payment payout schedules configured?",
+    "tenant_id": "globex"
+  },
+  {
+    "question": "What is the webhook secret cache TTL and which Slack channel do we notify if rollback is needed?",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "How long do authorization holds take to auto-release and what Jira project do we attach settlement CSVs to?",
+    "tenant_id": "globex"
+  },
+  {
+    "question": "How many days does a customer have to upload dispute evidence in Stripe and does Stripe return the original processing fee on a refund?",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "stirpe idempotncy key reuse",
+    "tenant_id": "acme"
+  },
+  {
+    "question": "razropay webhok signautre verifiction python",
+    "tenant_id": "globex"
+  },
+  {
+    "question": "acme-paymnt-reconcil-dlq stuck pnding order",
+    "tenant_id": "acme"
+  }
+]
