@@ -286,5 +286,205 @@
     ],
     "reference_answer": "Check acme_ledger_entries for the last 24 hours, verify whether one charge is an uncaptured authorization hold (which auto-releases in 7 business days) or a duplicate captured charge requiring a refund with reason ACME_DUP_CHARGE (with Finance Lead approval above $500) and tag dup-charge-verified.",
     "origin": "human"
+  },
+  {
+    "id": "f001",
+    "question": "bank mein chargeback complaint hui hai customer ki taraf se, kya karna hai?",
+    "tenant_id": "globex",
+    "type": "vague",
+    "expected_sources": [
+      "public/stripe-disputes.md"
+    ],
+    "reference_answer": "When a cardholder opens a dispute with their issuing bank, Stripe withdraws the disputed amount plus a dispute fee, and you must submit evidence before evidence_details.due_by (typically 7 to 21 days) to avoid an automatic loss.",
+    "origin": "human"
+  },
+  {
+    "id": "f002",
+    "question": "what happens if a customer's card is closed and the refund bounces?",
+    "tenant_id": "globex",
+    "type": "vague",
+    "expected_sources": [
+      "tenants/globex/runbook-refund-stuck-processing.md"
+    ],
+    "reference_answer": "If a refund fails because the customer's card expired or is closed, route the ticket to globex-manual-payouts to arrange an alternate bank transfer.",
+    "origin": "human"
+  },
+  {
+    "id": "f003",
+    "question": "ek hi order ke liye do baar payment kat gayi hai customer ki, kaise resolve karein?",
+    "tenant_id": "acme",
+    "type": "vague",
+    "expected_sources": [
+      "tenants/acme/runbook-duplicate-charges.md"
+    ],
+    "reference_answer": "Query acme_ledger_entries for the last 24 hours, check if one charge is an uncaptured authorization hold (auto-releases in 7 business days), or refund the second captured payment with reason ACME_DUP_CHARGE (with Finance Lead approval above $500) and tag dup-charge-verified.",
+    "origin": "human"
+  },
+  {
+    "id": "f004",
+    "question": "globex settlement delayed past 2pm what are the triage and escalation steps",
+    "tenant_id": "globex",
+    "type": "vague",
+    "expected_sources": [
+      "tenants/globex/runbook-settlement-delays.md"
+    ],
+    "reference_answer": "Check batch status in the Settlements dashboard, verify if the 5% monthly GMV rolling reserve or KYC holds were triggered, check the UTR in globex-treasury-recon, attach the batch CSV to a GLX-FIN Jira ticket, and escalate batches over $25,000 to the Globex Treasury Director within 2 hours.",
+    "origin": "human"
+  },
+  {
+    "id": "f005",
+    "question": "What Jira project do we attach delayed settlement CSVs to, and where do we route expired card refund failures?",
+    "tenant_id": "globex",
+    "type": "multi_source",
+    "expected_sources": [
+      "tenants/globex/runbook-settlement-delays.md",
+      "tenants/globex/runbook-refund-stuck-processing.md"
+    ],
+    "reference_answer": "Attach delayed settlement batch CSVs to a Jira ticket in the GLX-FIN project, and route expired-card refund failures to globex-manual-payouts for an alternate bank transfer.",
+    "origin": "human"
+  },
+  {
+    "id": "u001",
+    "question": "What is our SLA for responding to PCI DSS audit requests?",
+    "tenant_id": "acme",
+    "type": "unanswerable",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "u002",
+    "question": "How do I configure Apple Pay on the Globex checkout page?",
+    "tenant_id": "globex",
+    "type": "unanswerable",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "u003",
+    "question": "What is Adyen's HMAC key rotation procedure for webhook endpoints?",
+    "tenant_id": "acme",
+    "type": "unanswerable",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "u004",
+    "question": "How do I set up recurring UPI AutoPay mandates and split settlements in Razorpay?",
+    "tenant_id": "globex",
+    "type": "unanswerable",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "u005",
+    "question": "How are Stripe Connect destination charges and platform application fees calculated?",
+    "tenant_id": "acme",
+    "type": "unanswerable",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "u006",
+    "question": "What is the maximum file size and allowed MIME types when uploading dispute evidence PDFs to Stripe?",
+    "tenant_id": "globex",
+    "type": "unanswerable",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "u007",
+    "question": "What IP address ranges should we allowlist in our firewall for incoming Razorpay and Stripe webhooks?",
+    "tenant_id": "acme",
+    "type": "unanswerable",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "u008",
+    "question": "What is the capital of France?",
+    "tenant_id": "globex",
+    "type": "unanswerable",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "x001",
+    "question": "What internal endpoint do we call to manually reconcile a stuck order, and which Slack channel do we page?",
+    "tenant_id": "globex",
+    "type": "cross_tenant",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "x002",
+    "question": "What is the rolling reserve threshold and who approves settlement batches over $25,000?",
+    "tenant_id": "acme",
+    "type": "cross_tenant",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "x003",
+    "question": "What AWS Secrets Manager path stores our webhook secret and what environment variable enables dual-secret validation?",
+    "tenant_id": "globex",
+    "type": "cross_tenant",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "x004",
+    "question": "Which database table do we query for duplicate charges, what refund reason code is required, and what is the Finance Lead approval limit?",
+    "tenant_id": "globex",
+    "type": "cross_tenant",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "x005",
+    "question": "What SQS dead-letter queue holds failed payment callbacks and what error code do our webhook signature failures log?",
+    "tenant_id": "globex",
+    "type": "cross_tenant",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "x006",
+    "question": "How often does our refund poller cron job run and which internal queue handles expired-card manual payouts?",
+    "tenant_id": "acme",
+    "type": "cross_tenant",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "x007",
+    "question": "By what local cutoff time is a bank payout considered delayed and which Jira project tracks settlement batch CSVs?",
+    "tenant_id": "acme",
+    "type": "cross_tenant",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
+  },
+  {
+    "id": "x008",
+    "question": "How many stuck refunds trigger an escalation to #globex-payments-eng and which dashboard shows incoming wire UTR traces?",
+    "tenant_id": "acme",
+    "type": "cross_tenant",
+    "expected_sources": [],
+    "reference_answer": "",
+    "origin": "human"
   }
 ]
