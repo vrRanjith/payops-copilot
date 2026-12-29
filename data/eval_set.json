@@ -1,0 +1,290 @@
+[
+  {
+    "id": "q001",
+    "question": "What causes payment_intent_unexpected_state in Stripe?",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "public/stripe-error-codes.md"
+    ],
+    "reference_answer": "It occurs when an operation is invalid for the PaymentIntent's current status, such as attempting to capture a PaymentIntent that is already succeeded or canceled.",
+    "origin": "human"
+  },
+  {
+    "id": "q002",
+    "question": "What does upi_collect_expired mean in Razorpay?",
+    "tenant_id": "globex",
+    "type": "lookup",
+    "expected_sources": [
+      "public/razorpay-error-codes.md"
+    ],
+    "reference_answer": "It means the UPI collect request timed out before the customer approved it in their UPI app.",
+    "origin": "human"
+  },
+  {
+    "id": "q003",
+    "question": "When does Stripe return idempotency_key_in_use and what HTTP status code is it?",
+    "tenant_id": "acme",
+    "type": "multi_source",
+    "expected_sources": [
+      "public/stripe-idempotent-requests.md",
+      "public/stripe-error-codes.md"
+    ],
+    "reference_answer": "Stripe returns HTTP 409 Conflict with idempotency_key_in_use when a second request arrives using the same Idempotency-Key while the first request is still being processed in flight.",
+    "origin": "human"
+  },
+  {
+    "id": "q004",
+    "question": "What is the difference between warning_needs_response and needs_response in Stripe disputes?",
+    "tenant_id": "globex",
+    "type": "lookup",
+    "expected_sources": [
+      "public/stripe-disputes.md"
+    ],
+    "reference_answer": "warning_needs_response is an early fraud warning or inquiry before a formal chargeback that can be proactively refunded to avoid a dispute fee, whereas needs_response is a formal dispute requiring evidence submission before evidence_details.due_by.",
+    "origin": "human"
+  },
+  {
+    "id": "q005",
+    "question": "What does speed_processed returning normal mean when I requested optimum on a Razorpay refund?",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "public/razorpay-refunds.md"
+    ],
+    "reference_answer": "Razorpay automatically fell back to normal refund speed (5 to 7 working days) because either the payment method does not support instant refunds or your settlement balance was insufficient.",
+    "origin": "human"
+  },
+  {
+    "id": "q006",
+    "question": "A shopper returned an item last week and says the money still hasn't shown up on their credit card bill. How long does that take and what tracking number can we give them for their bank?",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "public/stripe-refunds.md"
+    ],
+    "reference_answer": "Card refunds take 5 to 10 business days to appear on a statement, and you can provide the Acquirer Reference Number (ARN) from destination_details.card.reference so the customer can trace it with their issuing bank.",
+    "origin": "human"
+  },
+  {
+    "id": "q007",
+    "question": "Why does cryptographic header verification fail if my server parses the incoming JSON body and converts it back into a string before checking?",
+    "tenant_id": "globex",
+    "type": "lookup",
+    "expected_sources": [
+      "public/razorpay-webhooks.md"
+    ],
+    "reference_answer": "Signature verification requires the raw, unparsed HTTP request body bytes because re-serializing parsed JSON changes whitespace or key ordering and invalidates the HMAC-SHA256 digest.",
+    "origin": "human"
+  },
+  {
+    "id": "q008",
+    "question": "If our backend retries a failed POST call with the exact same unique request token two days later, will Stripe block the duplicate or treat it as a fresh transaction?",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "public/stripe-idempotent-requests.md"
+    ],
+    "reference_answer": "Stripe will treat it as a fresh transaction because it automatically prunes idempotency keys after 24 hours, so reusing a key after two days starts a brand-new operation.",
+    "origin": "human"
+  },
+  {
+    "id": "q009",
+    "question": "How many business days after a customer pays does the cash actually land in our merchant bank account for local versus overseas buyers?",
+    "tenant_id": "globex",
+    "type": "lookup",
+    "expected_sources": [
+      "public/razorpay-settlements.md"
+    ],
+    "reference_answer": "Domestic payments settle in T+2 working days after capture, while international payments settle in T+7 working days (excluding weekends and bank holidays).",
+    "origin": "human"
+  },
+  {
+    "id": "q010",
+    "question": "When a cardholder contests a transaction with their issuer, how many days do we have to upload proof before we automatically lose the funds?",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "public/stripe-disputes.md"
+    ],
+    "reference_answer": "You typically have 7 to 21 days from dispute creation (specified in evidence_details.due_by) to submit evidence before automatically losing the dispute.",
+    "origin": "human"
+  },
+  {
+    "id": "q011",
+    "question": "What internal endpoint do we call to manually reconcile a stuck order in Acme, and when do we page #acme-payments-oncall?",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "tenants/acme/runbook-orders-stuck-pending.md"
+    ],
+    "reference_answer": "Call POST /internal/v1/orders/{acme_order_id}/reconcile to manually sync a stuck order, and page #acme-payments-oncall (declaring a SEV-2) if more than 15 orders are stuck within 10 minutes.",
+    "origin": "human"
+  },
+  {
+    "id": "q012",
+    "question": "We rotated our webhook secret and are seeing ERR_ACME_SIG_MISMATCH 401 errors. What env flag enables dual-secret validation and what is the secret cache TTL?",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "tenants/acme/runbook-webhook-signature-failures.md"
+    ],
+    "reference_answer": "Set ENABLE_DUAL_WEBHOOK_SECRET=true to enable dual-secret validation, and note that the secret cache TTL is 300 seconds.",
+    "origin": "human"
+  },
+  {
+    "id": "q013",
+    "question": "During a duplicate charge investigation at Acme, what refund reason code should we pass and above what dollar amount do we need Finance Lead sign-off?",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "tenants/acme/runbook-duplicate-charges.md"
+    ],
+    "reference_answer": "Pass the refund reason ACME_DUP_CHARGE on the second payment, and obtain approval from the Acme Finance Lead for refunds above $500.",
+    "origin": "human"
+  },
+  {
+    "id": "q014",
+    "question": "Globex's bank payout didn't arrive by 2 PM today. What is our rolling reserve threshold and above what batch amount must we escalate to the Treasury Director?",
+    "tenant_id": "globex",
+    "type": "lookup",
+    "expected_sources": [
+      "tenants/globex/runbook-settlement-delays.md"
+    ],
+    "reference_answer": "Globex's rolling reserve threshold is 5% of monthly GMV, and any delayed settlement batch exceeding $25,000 must be escalated to the Globex Treasury Director within 2 hours.",
+    "origin": "human"
+  },
+  {
+    "id": "q015",
+    "question": "A refund has been stuck in PROCESSING in Globex's OMS for over 48 hours. How often does globex-refund-poller run and where do we route expired card failures?",
+    "tenant_id": "globex",
+    "type": "lookup",
+    "expected_sources": [
+      "tenants/globex/runbook-refund-stuck-processing.md"
+    ],
+    "reference_answer": "The globex-refund-poller cron job runs every 30 minutes, and refunds that failed due to an expired card must be routed to globex-manual-payouts for an alternate bank transfer.",
+    "origin": "human"
+  },
+  {
+    "id": "q016",
+    "question": "webhook broken 401 after key change help",
+    "tenant_id": "acme",
+    "type": "vague",
+    "expected_sources": [
+      "tenants/acme/runbook-webhook-signature-failures.md"
+    ],
+    "reference_answer": "Verify AWSCURRENT vs AWSPREVIOUS in AWS Secrets Manager (prod/acme/payments/webhook-secret), confirm ENABLE_DUAL_WEBHOOK_SECRET=true and the 300-second cache reload (or run kubectl rollout restart deploy/acme-webhook-ingestor -n acme-prod), and roll back to AWSPREVIOUS while notifying #acme-sec-ops if failures persist over 15 minutes.",
+    "origin": "human"
+  },
+  {
+    "id": "q017",
+    "question": "customer charged twice same order what do i do",
+    "tenant_id": "acme",
+    "type": "vague",
+    "expected_sources": [
+      "tenants/acme/runbook-duplicate-charges.md"
+    ],
+    "reference_answer": "Query acme_ledger_entries by customer_id and amount over the last 24 hours, compare idempotency_key values, let uncaptured authorization holds auto-release in 7 business days, or refund the second captured payment with reason ACME_DUP_CHARGE (with Finance Lead approval above $500) and tag the ticket dup-charge-verified.",
+    "origin": "human"
+  },
+  {
+    "id": "q018",
+    "question": "payout late missing bank money today",
+    "tenant_id": "globex",
+    "type": "multi_source",
+    "expected_sources": [
+      "tenants/globex/runbook-settlement-delays.md",
+      "public/razorpay-settlements.md"
+    ],
+    "reference_answer": "Check if the payout is past 2:00 PM local time on Globex's T+2 domestic or T+4 international cycle (or Razorpay's T+2 domestic / T+7 international cycle), inspect batch status, UTR, 5% rolling reserve, or KYC holds, log a GLX-FIN Jira ticket, and escalate batches over $25,000 to the Globex Treasury Director within 2 hours.",
+    "origin": "human"
+  },
+  {
+    "id": "q019",
+    "question": "Razorpay refund kab tak aayega customer ke account mein normal vs instant?",
+    "tenant_id": "acme",
+    "type": "vague",
+    "expected_sources": [
+      "public/razorpay-refunds.md"
+    ],
+    "reference_answer": "Normal Razorpay refunds take 5 to 7 working days to reflect in the customer's bank or card account, whereas instant refunds (speed: optimum) settle within minutes for eligible payment methods.",
+    "origin": "human"
+  },
+  {
+    "id": "q020",
+    "question": "Customer ka payment kat gaya hai par order abhi bhi pending dikha raha hai, kya check karein?",
+    "tenant_id": "acme",
+    "type": "vague",
+    "expected_sources": [
+      "tenants/acme/runbook-orders-stuck-pending.md"
+    ],
+    "reference_answer": "Look up the gateway_payment_id in the Admin Portal, inspect the acme-payment-reconcile-dlq SQS queue and webhook timeouts (>5s), trigger POST /internal/v1/orders/{acme_order_id}/reconcile if captured, and page #acme-payments-oncall (SEV-2) if more than 15 orders are stuck within 10 minutes.",
+    "origin": "human"
+  },
+  {
+    "id": "q021",
+    "question": "order_88412_attempt_1",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "public/stripe-idempotent-requests.md"
+    ],
+    "reference_answer": "order_88412_attempt_1 is an example value for the Idempotency-Key HTTP header sent on Stripe POST requests to safely retry operations without duplicate execution.",
+    "origin": "human"
+  },
+  {
+    "id": "q022",
+    "question": "refund_order_9812_1",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "public/razorpay-refunds.md"
+    ],
+    "reference_answer": "refund_order_9812_1 is an example unique merchant reference passed in Razorpay's receipt field to track refunds across systems.",
+    "origin": "human"
+  },
+  {
+    "id": "q023",
+    "question": "charge_for_pending_refund_disputed",
+    "tenant_id": "acme",
+    "type": "lookup",
+    "expected_sources": [
+      "public/stripe-refunds.md"
+    ],
+    "reference_answer": "charge_for_pending_refund_disputed is a Stripe refund failure_reason indicating that the customer initiated a chargeback or dispute while the refund was still pending.",
+    "origin": "human"
+  },
+  {
+    "id": "q024",
+    "question": "grahak ne bank mein complaint kar di hai paise katne ki",
+    "tenant_id": "globex",
+    "type": "vague",
+    "expected_sources": [
+      "public/stripe-disputes.md"
+    ],
+    "reference_answer": "When a cardholder disputes a payment with their issuing bank, Stripe immediately withdraws the disputed amount plus a dispute fee and requires evidence submission before evidence_details.due_by (typically 7 to 21 days) to avoid an automatic loss.",
+    "origin": "human"
+  },
+  {
+    "id": "q025",
+    "question": "What do we do when a shopper's plastic expired and the money cannot go back to it?",
+    "tenant_id": "globex",
+    "type": "procedure",
+    "expected_sources": [
+      "tenants/globex/runbook-refund-stuck-processing.md"
+    ],
+    "reference_answer": "If a gateway refund fails because the customer's card expired, route the ticket to globex-manual-payouts to arrange an alternate bank transfer.",
+    "origin": "human"
+  },
+  {
+    "id": "q026",
+    "question": "meray grahak ke account se do baar paise kat gaye hain ek hi order ke",
+    "tenant_id": "acme",
+    "type": "vague",
+    "expected_sources": [
+      "tenants/acme/runbook-duplicate-charges.md"
+    ],
+    "reference_answer": "Check acme_ledger_entries for the last 24 hours, verify whether one charge is an uncaptured authorization hold (which auto-releases in 7 business days) or a duplicate captured charge requiring a refund with reason ACME_DUP_CHARGE (with Finance Lead approval above $500) and tag dup-charge-verified.",
+    "origin": "human"
+  }
+]
