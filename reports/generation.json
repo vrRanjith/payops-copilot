@@ -1,0 +1,17 @@
+{
+  "n_items": 47,
+  "n_answerable": 31,
+  "n_refuse": 16,
+  "ci": false,
+  "correctness_rate": 0.71,
+  "false_refusal_rate": 0.161,
+  "correct_refusal_rate": 1.0,
+  "faithfulness_rate": 1.0,
+  "citation_hit_rate": 0.962,
+  "avg_latency_s": 7.07,
+  "prompt_ids": [
+    "judge_correctness.v1@1e5128c5",
+    "judge_faithfulness.v1@19e68e2a",
+    "rag_answer.v1@8c31813c"
+  ]
+}
