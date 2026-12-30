@@ -1,42 +1,14 @@
 {
   "k": 5,
-  "n_items": 31,
-  "ci": false,
+  "n_items": 14,
+  "ci": true,
   "configs": {
-    "dense": {
-      "recall@5": 0.935,
-      "precision@5": 0.206,
-      "mrr": 0.812,
-      "ndcg@5": 0.843,
-      "avg_ms": 161
-    },
-    "sparse": {
-      "recall@5": 0.806,
-      "precision@5": 0.181,
-      "mrr": 0.728,
-      "ndcg@5": 0.743,
-      "avg_ms": 28
-    },
-    "hybrid": {
-      "recall@5": 0.935,
-      "precision@5": 0.206,
-      "mrr": 0.836,
-      "ndcg@5": 0.856,
-      "avg_ms": 79
-    },
     "hybrid+rerank": {
-      "recall@5": 0.903,
-      "precision@5": 0.194,
-      "mrr": 0.858,
-      "ndcg@5": 0.85,
-      "avg_ms": 662
-    },
-    "mmr": {
       "recall@5": 1.0,
-      "precision@5": 0.219,
-      "mrr": 0.809,
-      "ndcg@5": 0.853,
-      "avg_ms": 72
+      "precision@5": 0.214,
+      "mrr": 0.929,
+      "ndcg@5": 0.947,
+      "avg_ms": 485
     }
   }
 }
