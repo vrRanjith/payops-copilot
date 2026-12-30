@@ -1,0 +1,13 @@
+{
+  "retrieval_config": "hybrid+rerank",
+  "retrieval": {
+    "recall@5": {"min": 0.75},
+    "mrr": {"min": 0.70}
+  },
+  "generation": {
+    "correctness_rate": {"min": 0.55},
+    "faithfulness_rate": {"min": 0.85},
+    "false_refusal_rate": {"max": 0.30},
+    "correct_refusal_rate": {"min": 0.85}
+  }
+}
