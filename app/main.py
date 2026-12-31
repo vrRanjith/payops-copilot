@@ -1,5 +1,6 @@
 import json
 import time
+from typing import Literal
 
 import openai
 from fastapi import FastAPI, Header, HTTPException, Response
@@ -7,10 +8,13 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from app import idempotency
+from app.ab import variant_for
 from app.config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 from app.extract import ExtractionError, extract_issue
 from app.llm import ask
+from app.observability import add_feedback, save_trace
 from app.rag.answer import RAGAnswer, answer_question
+from app.safety import redact_pans
 from app.schemas import PaymentIssue
 
 app = FastAPI(title="PayOps Copilot")
@@ -97,8 +101,36 @@ class AskRequest(BaseModel):
     question: str
 
 
-@app.post("/ask", response_model=RAGAnswer)
-def ask_docs(req: AskRequest, x_tenant_id: str = Header(...)) -> RAGAnswer:
+class AskResponse(RAGAnswer):
+    trace_id: str   # the handle for feedback and for finding this exact request in the traces
+    variant: str
+
+
+# A/B test the answer prompt. Change the experiment name to reshuffle; set split to [100, 0] to stop.
+EXPERIMENT, VARIANTS, SPLIT = "rag-answer-v1-vs-v2", ["v1", "v2"], [50, 50]
+
+
+@app.post("/ask", response_model=AskResponse)
+def ask_docs(req: AskRequest, x_tenant_id: str = Header(...)) -> AskResponse:
     # STAND-IN FOR REAL AUTH: here the client sends X-Tenant-Id, so a caller could claim any tenant.
     # In production the tenant comes from a verified token
-    return answer_question(req.question, tenant_id=x_tenant_id)
+    question = redact_pans(req.question)   # card numbers never reach the LLM, logs or traces
+    variant = variant_for(x_tenant_id, EXPERIMENT, VARIANTS, SPLIT)
+    trace: dict = {}
+    result = answer_question(question, tenant_id=x_tenant_id, prompt_version=variant, trace=trace)
+    trace_id = save_trace(x_tenant_id, question, result.answer, result.can_answer, variant, trace)
+    return AskResponse(**result.model_dump(), trace_id=trace_id, variant=variant)
+
+
+class FeedbackRequest(BaseModel):
+    trace_id: str
+    rating: Literal[-1, 1]      # thumbs down / thumbs up
+    comment: str | None = None
+
+
+@app.post("/feedback", status_code=204)
+def feedback(req: FeedbackRequest, x_tenant_id: str = Header(...)) -> None:
+    comment = redact_pans(req.comment) if req.comment else None
+    if not add_feedback(req.trace_id, x_tenant_id, req.rating, comment):
+        # 404 (not 403) for another tenant's trace: don't even confirm that it exists
+        raise HTTPException(status_code=404, detail="trace not found")
