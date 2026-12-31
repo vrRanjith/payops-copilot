@@ -1,5 +1,390 @@
 ﻿id,question,answer,sources,judge_faithful,judge_reasoning,human_faithful,notes
-q011,"What internal endpoint do we call to manually reconcile a stuck order in Acme, and when do we page #acme-payments-oncall?","To manually reconcile a stuck order, use the endpoint POST /internal/v1/orders/{acme_order_id}/reconcile [1]. You should page #acme-payments-oncall if there are more than 15 stuck orders within a 10-minute period [2].","<sources>
+q001,What causes payment_intent_unexpected_state in Stripe?,The `payment_intent_unexpected_state` error is caused when an operation is invalid for the PaymentIntent's current `status` (such as trying to capture an already `succeeded` or `canceled` PaymentIntent) [1].,"<sources>
+<source number=""1"" file=""public/stripe-error-codes.md"" section=""Stripe Error Codes &gt; Common API and Card Error Codes"">
+- `card_declined`: Issuing bank declined the charge; inspect `decline_code` for specifics.
+- `expired_card`: Card expiration date is in the past.
+- `incorrect_cvc`: Security code check failed.
+- `insufficient_funds`: Card/account lacks sufficient funds or available credit.
+- `authentication_required`: Card requires 3D Secure (SCA) authentication before capture.
+- `processing_error`: Temporary error while the card network or issuer processed the card; safe to retry.
+- `payment_intent_unexpected_state`: Operation is invalid for the PaymentIntent's current `status` (e.g., capturing an already `succeeded` or `canceled` PaymentIntent).
+- `resource_missing`: Provided object ID does not exist or belongs to test mode while using a live API key.
+- `idempotency_key_in_use`: Another request with the same `Idempotency-Key` is currently being processed.
+- `rate_limit`: Too many requests hit the API too quickly.
+</source>
+
+<source number=""2"" file=""public/stripe-webhooks.md"" section=""Stripe Webhooks &gt; Overview"">
+Stripe uses webhooks to push asynchronous event notifications (`Event` objects) to your application's HTTPS endpoint whenever state changes occur in your account—such as `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, or `charge.dispute.created`.
+</source>
+
+<source number=""3"" file=""public/stripe-webhooks.md"" section=""Stripe Webhooks &gt; Best Practices for Event Handling &gt; Handle Out-of-Order Events"">
+Events are not guaranteed to arrive in strict chronological order (for example, `payment_intent.succeeded` can arrive before `payment_intent.created`). Always check the current object state or retrieve the latest object from the Stripe API when state transitions conflict.
+</source>
+
+<source number=""4"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Overview"">
+A dispute (chargeback) occurs when a cardholder questions a payment with their issuing bank. When a dispute is opened, the card network immediately withdraws the disputed amount—plus a non-refundable dispute fee—from your Stripe balance while the case is reviewed.
+</source>
+
+<source number=""5"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Common Dispute Reason Codes (`reason`)"">
+- `fraudulent`: Cardholder claims they did not authorize the payment.
+- `duplicate`: Cardholder claims they were billed multiple times for the same item/service.
+- `product_not_received`: Goods or services were never delivered.
+- `product_unacceptable`: Goods arrived damaged, defective, or materially different from the description.
+- `subscription_canceled`: Customer was billed after requesting cancellation.
+- `credit_not_processed`: Customer expected a refund that has not appeared.
+- `general`: Uncategorized dispute reason from the issuer.
+</source>
+</sources>",True,"Claim 1: The payment_intent_unexpected_state error is caused when an operation is invalid for the PaymentIntent's current status. Supported by source 1: `- payment_intent_unexpected_state: Operation is invalid for the PaymentIntent's current status`. Claim 2: Examples include trying to capture an already succeeded or canceled PaymentIntent. Supported by source 1: `(e.g., capturing an already succeeded or canceled PaymentIntent)`. All claims are fully supported by source 1.",,
+q002,What does upi_collect_expired mean in Razorpay?,The error code `upi_collect_expired` means that the UPI collect request timed out before approval in the customer's UPI app [1].,"<sources>
+<source number=""1"" file=""public/razorpay-error-codes.md"" section=""Razorpay Payment Error Codes &gt; Common Payment Failure Reasons (`error.reason`)"">
+- `insufficient_funds`: Customer account or card lacks sufficient balance/credit limit.
+- `authentication_failed`: Customer entered an incorrect OTP/PIN or failed 3DS challenge.
+- `payment_timed_out`: Customer did not complete UPI approval or 3DS flow before session expiry.
+- `card_expired`: Card expiry month/year has passed.
+- `incorrect_cvv`: Card security code did not match issuer records.
+- `bank_not_supported`: Issuing bank does not support the chosen payment instrument or recurring mandate.
+- `upi_collect_expired`: UPI collect request timed out before approval in the customer's UPI app.
+</source>
+
+<source number=""2"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Refund Lifecycle and Statuses"">
+- `pending`: Refund has been created and submitted to the banking partner/network.
+- `processed`: Refund has been completed by the bank/network. The `acquirer_data` object populates `rrn` (Retrieval Reference Number for UPI/IMPS) or `arn` (Acquirer Reference Number for cards) so customers can trace the credit with their bank.
+- `failed`: Refund failed (for example, closed bank account or expired card); Razorpay credits the amount back to your merchant balance or initiates an alternate payout link.
+</source>
+
+<source number=""3"" file=""public/razorpay-error-codes.md"" section=""Razorpay Payment Error Codes &gt; Top-Level Error Codes"">
+- `BAD_REQUEST_ERROR` (HTTP `400`): Invalid request payload, missing required parameters, expired order, or currency mismatch. Do not retry without fixing the request.
+- `GATEWAY_ERROR` (HTTP `502` / `504`): Upstream bank, NPCI (UPI), or card network failed or timed out. Safe to retry with a new attempt.
+- `SERVER_ERROR` (HTTP `500`): Internal Razorpay processing failure. Retry with exponential backoff.
+</source>
+
+<source number=""4"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Refund Speeds &gt; Instant Refunds"">
+- Triggered by passing `""speed"": ""optimum""` when creating a refund.
+- For eligible payment methods (UPI, IMPS-enabled netbanking, supported debit/credit cards), funds settle to the customer within **minutes**.
+- If the payment method does not support instant refunds or your Razorpay settlement balance is insufficient, Razorpay automatically falls back to `normal` speed (`speed_processed` returns `""normal""`).
+</source>
+
+<source number=""5"" file=""public/razorpay-settlements.md"" section=""Razorpay Settlements &gt; Holds, Reserves, and Reconciliation"">
+- Razorpay may place a temporary hold on settlements if KYC/compliance documents expire or if a sudden spike in chargebacks/disputes triggers a rolling reserve.
+- Use the **Settlement Recon API** (`GET /v1/settlements/recon/combined`) with `year`, `month`, and optional `day` parameters to fetch every payment, refund, adjustment, and fee line item bundled into a specific `settlement_id` and `utr`.
+</source>
+</sources>",True,"Claim 1: The error code upi_collect_expired means that the UPI collect request timed out before approval in the customer's UPI app. This is supported by source 1 ('- `upi_collect_expired`: UPI collect request timed out before approval in the customer's UPI app.'). Therefore, passed = true.",,
+q003,When does Stripe return idempotency_key_in_use and what HTTP status code is it?,Stripe returns an HTTP 409 Conflict (idempotency_key_in_use) when a second request arrives with the same Idempotency-Key while the first request is still in flight [2]. 1. Back off briefly [2]. 2. Retry the same key until the in-flight request completes [2].,"<sources>
+<source number=""1"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; How Stripe Processes Idempotent Keys &gt; Response Caching"">
+If the parameters match and the original request finished executing, Stripe returns the **exact saved HTTP status code and JSON response body** from the first attempt—without re-executing the operation. This applies even if the original request returned an HTTP `500` error.
+</source>
+
+<source number=""2"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; How Stripe Processes Idempotent Keys &gt; Concurrent Requests"">
+If a second request arrives with the same `Idempotency-Key` while the first request is still in flight, Stripe immediately returns HTTP `409 Conflict` (`idempotency_key_in_use` / lock conflict). Back off briefly and retry the same key until the in-flight request completes.
+</source>
+
+<source number=""3"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; How Stripe Processes Idempotent Keys &gt; Parameter Comparison"">
+When Stripe receives a request with a previously seen `Idempotency-Key`, it compares the incoming request parameters against the original request. If the parameters differ, Stripe rejects the request with HTTP `400 Bad Request` (`idempotency_error`) to prevent accidental misuse of a key.
+</source>
+
+<source number=""4"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; Key Retention and Expiration"">
+- Stripe automatically prunes idempotency keys after **24 hours**.
+- After 24 hours, submitting the same key starts a brand-new operation rather than returning a cached response. Never reuse keys across distinct transactions.
+</source>
+
+<source number=""5"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; Using the Idempotency-Key Header"">
+Include an `Idempotency-Key` HTTP header on any `POST` request:
+
+```http
+POST /v1/payment_intents HTTP/1.1
+Authorization: Bearer sk_live_...
+Idempotency-Key: order_88412_attempt_1
+```
+
+- Keys can be up to **255 characters** long.
+- Generate either a random UUIDv4 per user action or a deterministic key tied to a single business operation (e.g., `refund_{charge_id}_{line_item_id}`).
+</source>
+</sources>",True,Claim 1: Stripe returns an HTTP 409 Conflict (idempotency_key_in_use) when a second request arrives with the same Idempotency-Key while the first request is still in flight. (Supported by Source 2). Claim 2: Back off briefly. (Supported by Source 2). Claim 3: Retry the same key until the in-flight request completes. (Supported by Source 2). Every claim is supported by the sources.,,
+q004,What is the difference between warning_needs_response and needs_response in Stripe disputes?,"warning_needs_response indicates an early fraud warning or inquiry before a formal chargeback where you can proactively refund the payment, whereas needs_response is a formal dispute requiring evidence submission before evidence_details.due_by [1, 2].","<sources>
+<source number=""1"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Dispute Lifecycle and Statuses"">
+- `warning_needs_response`: Early fraud warning or inquiry before a formal chargeback; you can refund the payment proactively to avoid a formal dispute fee.
+- `warning_under_review`: Evidence has been submitted for an inquiry.
+- `warning_closed`: Inquiry closed without escalating to a formal chargeback.
+- `needs_response`: Formal dispute requiring evidence submission before `evidence_details.due_by`.
+- `under_review`: Evidence has been submitted and is being evaluated by the issuing bank (typically takes 60–75 days).
+- `won`: The issuing bank ruled in your favor and returned the disputed funds (and fee, where eligible) to your Stripe balance.
+- `lost`: The issuing bank upheld the cardholder's claim; the disputed funds remain with the cardholder.
+</source>
+
+<source number=""2"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Response Deadlines and Evidence Submission"">
+- Every formal dispute has a strict deadline in `evidence_details.due_by` (typically **7 to 21 days** from dispute creation depending on the card network). Missing the deadline results in an automatic loss.
+- Submit evidence via the Dashboard or `POST /v1/disputes/{dispute_id}` with `submit=true`. Once submitted, evidence cannot be edited.
+- Key evidence fields include:
+  - `customer_name`, `customer_email_address`, `billing_address`
+  - `receipt` and `service_documentation`
+  - `shipping_carrier`, `shipping_tracking_number`, `shipping_documentation`
+  - `customer_communication` (emails/chat logs proving authorization or usage)
+  - `refund_policy` and `refund_refusal_explanation`
+</source>
+
+<source number=""3"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Overview"">
+A dispute (chargeback) occurs when a cardholder questions a payment with their issuing bank. When a dispute is opened, the card network immediately withdraws the disputed amount—plus a non-refundable dispute fee—from your Stripe balance while the case is reviewed.
+</source>
+
+<source number=""4"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Common Dispute Reason Codes (`reason`)"">
+- `fraudulent`: Cardholder claims they did not authorize the payment.
+- `duplicate`: Cardholder claims they were billed multiple times for the same item/service.
+- `product_not_received`: Goods or services were never delivered.
+- `product_unacceptable`: Goods arrived damaged, defective, or materially different from the description.
+- `subscription_canceled`: Customer was billed after requesting cancellation.
+- `credit_not_processed`: Customer expected a refund that has not appeared.
+- `general`: Uncategorized dispute reason from the issuer.
+</source>
+
+<source number=""5"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Dispute Webhook Events"">
+- `charge.dispute.created`: Fired immediately when a dispute is opened.
+- `charge.dispute.updated`: Fired when evidence is updated or status changes.
+- `charge.dispute.closed`: Fired when the issuer makes a final `won` or `lost` decision.
+- `charge.dispute.funds_withdrawn` / `charge.dispute.funds_reinstated`: Fired when balance transfers occur.
+</source>
+</sources>",True,Claim 1: warning_needs_response indicates an early fraud warning or inquiry before a formal chargeback where you can proactively refund the payment. (Supported by Source 1: 'warning_needs_response: Early fraud warning or inquiry before a formal chargeback; you can refund the payment proactively to avoid a formal dispute fee.'). Claim 2: needs_response is a formal dispute requiring evidence submission before evidence_details.due_by. (Supported by Source 1 & 2: 'needs_response: Formal dispute requiring evidence submission before evidence_details.due_by.'). All claims are directly supported by the sources.,,
+q005,What does speed_processed returning normal mean when I requested optimum on a Razorpay refund?,"Speed_processed returning ""normal"" means that Razorpay automatically fell back from the requested ""optimum"" speed because either the payment method does not support instant refunds or your Razorpay settlement balance is insufficient [1].","<sources>
+<source number=""1"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Refund Speeds &gt; Instant Refunds"">
+- Triggered by passing `""speed"": ""optimum""` when creating a refund.
+- For eligible payment methods (UPI, IMPS-enabled netbanking, supported debit/credit cards), funds settle to the customer within **minutes**.
+- If the payment method does not support instant refunds or your Razorpay settlement balance is insufficient, Razorpay automatically falls back to `normal` speed (`speed_processed` returns `""normal""`).
+</source>
+
+<source number=""2"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Refund Speeds &gt; Normal Refunds"">
+- Default mode for all refunds (`""speed"": ""normal""`).
+- Processed through standard banking/card network clearing cycles.
+- Takes **5 to 7 working days** to reflect in the customer's bank account or card statement.
+- Carries no additional refund processing fee.
+</source>
+
+<source number=""3"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Partial Refunds and Idempotency"">
+- You can issue multiple partial refunds against a single `captured` payment until the sum of processed/pending refunds equals the original captured amount.
+- Attempting to refund more than the remaining unrefunded balance returns HTTP `400` (`BAD_REQUEST_ERROR`).
+- Pass a unique merchant reference in the `receipt` field (e.g., `""receipt"": ""refund_order_9812_1""`) to track refunds cleanly across systems.
+</source>
+
+<source number=""4"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Refund Lifecycle and Statuses"">
+- `pending`: Refund has been created and submitted to the banking partner/network.
+- `processed`: Refund has been completed by the bank/network. The `acquirer_data` object populates `rrn` (Retrieval Reference Number for UPI/IMPS) or `arn` (Acquirer Reference Number for cards) so customers can trace the credit with their bank.
+- `failed`: Refund failed (for example, closed bank account or expired card); Razorpay credits the amount back to your merchant balance or initiates an alternate payout link.
+</source>
+
+<source number=""5"" file=""public/runbook.md"" section=""Razorpay API – Test Runbook &gt; 4. Test Scenarios &gt; 4.6 Webhook Testing"">
+Configure a Test Mode webhook endpoint in the Razorpay Dashboard.
+
+**Webhook URL:**
+
+```text
+https://staging.example.com/api/webhooks/razorpay
+```
+
+Subscribe to relevant events:
+
+- `payment.authorized`
+- `payment.captured`
+- `payment.failed`
+- `order.paid`
+- `refund.created`
+- `refund.processed`
+- `refund.failed`
+
+Validate:
+
+| Test Case | Expected Result |
+|---|---|
+| Valid webhook | Event accepted |
+| Invalid webhook signature | Request rejected |
+| Missing signature header | Request rejected |
+| Duplicate webhook | Event processed only once |
+| Unknown event | Safely ignored or logged |
+| Delayed webhook | Payment state reconciled |
+| Webhook delivery failure | Retry handled |
+| Out-of-order events | No invalid state transition |
+
+Webhook security requirements:
+
+- Verify the `X-Razorpay-Signature` header.
+- Use the configured webhook secret.
+- Validate against the original raw request body.
+- Maintain event IDs for duplicate detection.
+- Use `x-razorpay-event-id` for event deduplication.
+- Return an appropriate 2xx response after durable event acceptance.
+- Do not execute payment fulfilment multiple times.
+</source>
+</sources>",True,"Claim 1: Speed_processed returning normal means Razorpay fell back from optimum speed because the payment method does not support instant refunds or the settlement balance is insufficient. Supported by Source 1: 'If the payment method does not support instant refunds or your Razorpay settlement balance is insufficient, Razorpay automatically falls back to normal speed (speed_processed returns ""normal"").' Every claim is fully supported.",,
+q006,A shopper returned an item last week and says the money still hasn't shown up on their credit card bill. How long does that take and what tracking number can we give them for their bank?,"Card refunds typically take 5 to 10 business days to appear on a customer's bank or card statement [1]. 1. Once the card network processes the refund, check if `reference_status` is `available` [1]. 2. Retrieve the Acquirer Reference Number (ARN) from `destination_details.card.reference` [1]. 3. Give this ARN to the customer so they can provide it to their issuing bank to trace the delayed refund [1].","<sources>
+<source number=""1"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Settlement Timing and Acquirer Reference Numbers"">
+- Card refunds typically take **5 to 10 business days** to appear on a customer's bank or card statement, depending on the issuing bank's processing speed.
+- Once the card network processes the refund, Stripe populates `destination_details.card.reference` with the **Acquirer Reference Number (ARN)** (when `reference_status` is `available`). Customers can give this ARN to their issuing bank to trace a delayed refund.
+</source>
+
+<source number=""2"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Dispute Lifecycle and Statuses"">
+- `warning_needs_response`: Early fraud warning or inquiry before a formal chargeback; you can refund the payment proactively to avoid a formal dispute fee.
+- `warning_under_review`: Evidence has been submitted for an inquiry.
+- `warning_closed`: Inquiry closed without escalating to a formal chargeback.
+- `needs_response`: Formal dispute requiring evidence submission before `evidence_details.due_by`.
+- `under_review`: Evidence has been submitted and is being evaluated by the issuing bank (typically takes 60–75 days).
+- `won`: The issuing bank ruled in your favor and returned the disputed funds (and fee, where eligible) to your Stripe balance.
+- `lost`: The issuing bank upheld the cardholder's claim; the disputed funds remain with the cardholder.
+</source>
+
+<source number=""3"" file=""tenants/acme/runbook-orders-stuck-pending.md"" section=""Orders Stuck in Pending After Successful Payment &gt; Symptoms"">
+Customer reports a successful debit, the gateway dashboard shows `captured`, but Acme's order status remains `PENDING_PAYMENT` for more than 10 minutes.
+</source>
+
+<source number=""4"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Response Deadlines and Evidence Submission"">
+- Every formal dispute has a strict deadline in `evidence_details.due_by` (typically **7 to 21 days** from dispute creation depending on the card network). Missing the deadline results in an automatic loss.
+- Submit evidence via the Dashboard or `POST /v1/disputes/{dispute_id}` with `submit=true`. Once submitted, evidence cannot be edited.
+- Key evidence fields include:
+  - `customer_name`, `customer_email_address`, `billing_address`
+  - `receipt` and `service_documentation`
+  - `shipping_carrier`, `shipping_tracking_number`, `shipping_documentation`
+  - `customer_communication` (emails/chat logs proving authorization or usage)
+  - `refund_policy` and `refund_refusal_explanation`
+</source>
+
+<source number=""5"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Common Dispute Reason Codes (`reason`)"">
+- `fraudulent`: Cardholder claims they did not authorize the payment.
+- `duplicate`: Cardholder claims they were billed multiple times for the same item/service.
+- `product_not_received`: Goods or services were never delivered.
+- `product_unacceptable`: Goods arrived damaged, defective, or materially different from the description.
+- `subscription_canceled`: Customer was billed after requesting cancellation.
+- `credit_not_processed`: Customer expected a refund that has not appeared.
+- `general`: Uncategorized dispute reason from the issuer.
+</source>
+</sources>",True,"1. Claim: Card refunds typically take 5 to 10 business days to appear on a customer's bank or card statement. Supported by Source 1: 'Card refunds typically take 5 to 10 business days to appear on a customer's bank or card statement...'. 2. Claim: Once the card network processes the refund, check if reference_status is available. Supported by Source 1: '...Stripe populates destination_details.card.reference with the Acquirer Reference Number (ARN) (when reference_status is available).' 3. Claim: Retrieve the Acquirer Reference Number (ARN) from destination_details.card.reference. Supported by Source 1: '...Stripe populates destination_details.card.reference with the Acquirer Reference Number (ARN)...'. 4. Claim: Give this ARN to the customer so they can provide it to their issuing bank to trace the delayed refund. Supported by Source 1: 'Customers can give this ARN to their issuing bank to trace a delayed refund.' Every claim is fully supported by Source 1.",,
+q007,Why does cryptographic header verification fail if my server parses the incoming JSON body and converts it back into a string before checking?,"Cryptographic header verification fails because re-serializing parsed JSON changes whitespace or key ordering, which breaks the raw request body bytes required for signature computation. 1. Read the raw, unparsed HTTP request body bytes and do not re-serialize parsed JSON [1]. 2. Compute an HMAC-SHA256 digest using your webhook secret as the key and the raw request body as the message [1]. 3. Compare the computed hex digest with X-Razorpay-Signature using a constant-time comparison function (hmac.compare_digest) [1]. 4. Reject requests with missing or mismatched signatures with HTTP 400 or 401 [1].","<sources>
+<source number=""1"" file=""public/razorpay-webhooks.md"" section=""Razorpay Webhooks &gt; Signature Validation &gt; Verification Rules"">
+1. Read the raw, unparsed HTTP request body bytes (do not re-serialize parsed JSON, as whitespace or key ordering changes break the signature).
+2. Compute an HMAC-SHA256 digest using your webhook secret as the key and the raw request body as the message.
+3. Compare the computed hex digest with `X-Razorpay-Signature` using a constant-time comparison function (`hmac.compare_digest`).
+4. Reject requests with missing or mismatched signatures with HTTP `400` or `401`.
+
+```python
+import hmac
+import hashlib
+
+def verify_razorpay_webhook(raw_body: bytes, signature_header: str, secret: str) -> bool:
+    expected = hmac.new(
+        secret.encode(""utf-8""),
+        raw_body,
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature_header)
+```
+</source>
+
+<source number=""2"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; How Stripe Processes Idempotent Keys &gt; Response Caching"">
+If the parameters match and the original request finished executing, Stripe returns the **exact saved HTTP status code and JSON response body** from the first attempt—without re-executing the operation. This applies even if the original request returned an HTTP `500` error.
+</source>
+
+<source number=""3"" file=""public/razorpay-error-codes.md"" section=""Razorpay Payment Error Codes &gt; Error Response Structure"">
+When an API call or payment fails, Razorpay returns a JSON `error` object containing diagnostic fields:
+
+```json
+{
+  ""error"": {
+    ""code"": ""BAD_REQUEST_ERROR"",
+    ""description"": ""Payment failed due to insufficient funds."",
+    ""source"": ""customer"",
+    ""step"": ""payment_authorization"",
+    ""reason"": ""insufficient_funds"",
+    ""metadata"": {
+      ""payment_id"": ""pay_29QQoUBi66xm2f"",
+      ""order_id"": ""order_9A33XWu170gUtm""
+    }
+  }
+}
+```
+</source>
+
+<source number=""4"" file=""public/razorpay-webhooks.md"" section=""Razorpay Webhooks &gt; Overview"">
+Webhooks allow Razorpay to send real-time HTTP `POST` notifications with JSON payloads to your server whenever specific events occur on your account (such as a payment being captured or a refund failing). You configure webhook URLs, subscribed events, and a webhook secret in the Razorpay Dashboard under **Settings > Webhooks**.
+</source>
+
+<source number=""5"" file=""public/stripe-webhooks.md"" section=""Stripe Webhooks &gt; Verifying Webhook Signatures &gt; Verification Steps"">
+1. Extract the timestamp `t` and the `v1` signature(s) from the `Stripe-Signature` header.
+2. Construct the `signed_payload` string by concatenating the timestamp `t`, a literal dot `.`, and the raw UTF-8 HTTP request body (`f""{t}.{raw_body}""`).
+3. Compute the HMAC-SHA256 hex digest using your endpoint's signing secret (`whsec_...`).
+4. Verify that the computed digest matches `v1` using a constant-time comparison, and verify that `t` is within an acceptable tolerance window (default **300 seconds**) to prevent replay attacks.
+
+```python
+import stripe
+
+event = stripe.Webhook.construct_event(
+    payload=raw_body,
+    sig_header=request.headers[""Stripe-Signature""],
+    secret=""whsec_..."",
+)
+```
+</source>
+</sources>",True,"Claim 1 (Cryptographic header verification fails because re-serializing parsed JSON changes whitespace or key ordering, which breaks the raw request body bytes required for signature computation): Supported by Source 1 '(do not re-serialize parsed JSON, as whitespace or key ordering changes break the signature)'. Claim 2 (Read the raw, unparsed HTTP request body bytes and do not re-serialize parsed JSON): Supported by Source 1 step 1. Claim 3 (Compute an HMAC-SHA256 digest using your webhook secret as the key and the raw request body as the message): Supported by Source 1 step 2. Claim 4 (Compare the computed hex digest with X-Razorpay-Signature using a constant-time comparison function (hmac.compare_digest)): Supported by Source 1 step 3. Claim 5 (Reject requests with missing or mismatched signatures with HTTP 400 or 401): Supported by Source 1 step 4. All factual claims are faithful to Source 1.",,
+q008,"If our backend retries a failed POST call with the exact same unique request token two days later, will Stripe block the duplicate or treat it as a fresh transaction?","Stripe automatically prunes idempotency keys after 24 hours, so submitting the same key two days later starts a brand-new operation rather than returning a cached response [4]. 1. Ensure the retry uses the intended idempotency key within the 24-hour retention window if caching is desired [4].","<sources>
+<source number=""1"" file=""public/stripe-webhooks.md"" section=""Stripe Webhooks &gt; Retry Behavior"">
+- In **live mode**, Stripe retries failed webhook deliveries (non-2xx responses or connection timeouts) with exponential backoff for up to **3 days**.
+- In **test mode**, Stripe retries a few times over several hours.
+- If an endpoint fails consistently for several consecutive days, Stripe emails the account owner and may automatically disable the endpoint.
+</source>
+
+<source number=""2"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; Overview"">
+The Stripe API supports idempotency so you can safely retry `POST` requests without accidentally performing the same operation twice (such as charging a customer twice after a network timeout). `GET` and `DELETE` requests are idempotent by definition and do not require an idempotency key.
+</source>
+
+<source number=""3"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; How Stripe Processes Idempotent Keys &gt; Response Caching"">
+If the parameters match and the original request finished executing, Stripe returns the **exact saved HTTP status code and JSON response body** from the first attempt—without re-executing the operation. This applies even if the original request returned an HTTP `500` error.
+</source>
+
+<source number=""4"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; Key Retention and Expiration"">
+- Stripe automatically prunes idempotency keys after **24 hours**.
+- After 24 hours, submitting the same key starts a brand-new operation rather than returning a cached response. Never reuse keys across distinct transactions.
+</source>
+
+<source number=""5"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; How Stripe Processes Idempotent Keys &gt; Concurrent Requests"">
+If a second request arrives with the same `Idempotency-Key` while the first request is still in flight, Stripe immediately returns HTTP `409 Conflict` (`idempotency_key_in_use` / lock conflict). Back off briefly and retry the same key until the in-flight request completes.
+</source>
+</sources>",True,"Claim 1: Stripe automatically prunes idempotency keys after 24 hours. Supported by Source 4 ('Stripe automatically prunes idempotency keys after 24 hours.'). Claim 2: Submitting the same key two days later starts a brand-new operation rather than returning a cached response. Supported by Source 4 ('After 24 hours, submitting the same key starts a brand-new operation rather than returning a cached response.'). Claim 3: Ensure the retry uses the intended idempotency key within the 24-hour retention window if caching is desired. This follows directly from Source 4 (retention window is 24 hours, after which keys are pruned and operations restart). All factual claims are faithful to the sources.",,
+q010,"When a cardholder contests a transaction with their issuer, how many days do we have to upload proof before we automatically lose the funds?",Every formal dispute has a strict deadline in `evidence_details.due_by` which is typically 7 to 21 days from dispute creation depending on the card network [1]. 1. Check the strict deadline in `evidence_details.due_by` [1]. 2. Submit evidence before this deadline via the Dashboard or `POST /v1/disputes/{dispute_id}` with `submit=true` to prevent an automatic loss [1].,"<sources>
+<source number=""1"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Response Deadlines and Evidence Submission"">
+- Every formal dispute has a strict deadline in `evidence_details.due_by` (typically **7 to 21 days** from dispute creation depending on the card network). Missing the deadline results in an automatic loss.
+- Submit evidence via the Dashboard or `POST /v1/disputes/{dispute_id}` with `submit=true`. Once submitted, evidence cannot be edited.
+- Key evidence fields include:
+  - `customer_name`, `customer_email_address`, `billing_address`
+  - `receipt` and `service_documentation`
+  - `shipping_carrier`, `shipping_tracking_number`, `shipping_documentation`
+  - `customer_communication` (emails/chat logs proving authorization or usage)
+  - `refund_policy` and `refund_refusal_explanation`
+</source>
+
+<source number=""2"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Dispute Lifecycle and Statuses"">
+- `warning_needs_response`: Early fraud warning or inquiry before a formal chargeback; you can refund the payment proactively to avoid a formal dispute fee.
+- `warning_under_review`: Evidence has been submitted for an inquiry.
+- `warning_closed`: Inquiry closed without escalating to a formal chargeback.
+- `needs_response`: Formal dispute requiring evidence submission before `evidence_details.due_by`.
+- `under_review`: Evidence has been submitted and is being evaluated by the issuing bank (typically takes 60–75 days).
+- `won`: The issuing bank ruled in your favor and returned the disputed funds (and fee, where eligible) to your Stripe balance.
+- `lost`: The issuing bank upheld the cardholder's claim; the disputed funds remain with the cardholder.
+</source>
+
+<source number=""3"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Settlement Timing and Acquirer Reference Numbers"">
+- Card refunds typically take **5 to 10 business days** to appear on a customer's bank or card statement, depending on the issuing bank's processing speed.
+- Once the card network processes the refund, Stripe populates `destination_details.card.reference` with the **Acquirer Reference Number (ARN)** (when `reference_status` is `available`). Customers can give this ARN to their issuing bank to trace a delayed refund.
+</source>
+
+<source number=""4"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Overview"">
+A dispute (chargeback) occurs when a cardholder questions a payment with their issuing bank. When a dispute is opened, the card network immediately withdraws the disputed amount—plus a non-refundable dispute fee—from your Stripe balance while the case is reviewed.
+</source>
+
+<source number=""5"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Common Dispute Reason Codes (`reason`)"">
+- `fraudulent`: Cardholder claims they did not authorize the payment.
+- `duplicate`: Cardholder claims they were billed multiple times for the same item/service.
+- `product_not_received`: Goods or services were never delivered.
+- `product_unacceptable`: Goods arrived damaged, defective, or materially different from the description.
+- `subscription_canceled`: Customer was billed after requesting cancellation.
+- `credit_not_processed`: Customer expected a refund that has not appeared.
+- `general`: Uncategorized dispute reason from the issuer.
+</source>
+</sources>",True,Claim 1: Every formal dispute has a strict deadline in evidence_details.due_by which is typically 7 to 21 days from dispute creation depending on the card network. Supported by Source 1 ('Every formal dispute has a strict deadline in evidence_details.due_by (typically 7 to 21 days from dispute creation depending on the card network)'). Claim 2: Check the strict deadline in evidence_details.due_by. Supported by Source 1. Claim 3: Submit evidence before this deadline via the Dashboard or POST /v1/disputes/{dispute_id} with submit=true to prevent an automatic loss. Supported by Source 1 ('Submit evidence via the Dashboard or POST /v1/disputes/{dispute_id} with submit=true. Once submitted...' and 'Missing the deadline results in an automatic loss'). All claims are directly supported by the sources.,,
+q011,"What internal endpoint do we call to manually reconcile a stuck order in Acme, and when do we page #acme-payments-oncall?","Trigger a manual sync using the endpoint `POST /internal/v1/orders/{acme_order_id}/reconcile` [1]. 1. Look up the `acme_order_id` in the internal Admin Portal and copy the `gateway_payment_id` [1]. 2. Check the `acme-payment-reconcile-dlq` SQS queue for failed callback messages matching that ID [1]. 3. Verify whether the gateway webhook returned HTTP 500 or timed out (greater than 5 seconds) [1]. 4. If the payment is `captured` at the gateway, trigger a manual sync using `POST /internal/v1/orders/{acme_order_id}/reconcile` [1]. 5. Confirm the order transitions to `CONFIRMED` and that the receipt email is dispatched [1]. Page `#acme-payments-oncall` and declare a SEV-2 incident when there are more than 15 stuck orders within 10 minutes [2].","<sources>
 <source number=""1"" file=""tenants/acme/runbook-orders-stuck-pending.md"" section=""Orders Stuck in Pending After Successful Payment &gt; Triage Steps"">
 1. Look up the `acme_order_id` in the internal Admin Portal and copy the `gateway_payment_id`.
 2. Check the `acme-payment-reconcile-dlq` SQS queue for failed callback messages matching that ID.
@@ -32,8 +417,8 @@ Customer reports a successful debit, the gateway dashboard shows `captured`, but
 4. If pods are still serving stale secrets, run a rolling restart: `kubectl rollout restart deploy/acme-webhook-ingestor -n acme-prod`.
 5. Replay failed events from the gateway dashboard once HTTP 200 rates return above 99%.
 </source>
-</sources>",True,"1. Claim: To manually reconcile a stuck order, use the endpoint POST /internal/v1/orders/{acme_order_id}/reconcile. Source 1 states: 'trigger a manual sync using POST /internal/v1/orders/{acme_order_id}/reconcile'. This is supported. 2. Claim: You should page #acme-payments-oncall if there are more than 15 stuck orders within a 10-minute period. Source 2 states: 'More than 15 stuck orders within 10 minutes: Page #acme-payments-oncall'. This is supported.",,
-q012,We rotated our webhook secret and are seeing ERR_ACME_SIG_MISMATCH 401 errors. What env flag enables dual-secret validation and what is the secret cache TTL?,The dual-secret validation is enabled using the environment flag ENABLE_DUAL_WEBHOOK_SECRET=true [1]. The secret cache TTL is 300 seconds [1].,"<sources>
+</sources>",True,Claim 1: Trigger manual sync using POST /internal/v1/orders/{acme_order_id}/reconcile - Supported by source 1 step 4. Claim 2: Look up acme_order_id in Admin Portal and copy gateway_payment_id - Supported by source 1 step 1. Claim 3: Check acme-payment-reconcile-dlq SQS queue for failed callback messages matching that ID - Supported by source 1 step 2. Claim 4: Verify whether gateway webhook returned HTTP 500 or timed out (> 5 seconds) - Supported by source 1 step 3. Claim 5: Confirm order transitions to CONFIRMED and receipt email is dispatched - Supported by source 1 step 5. Claim 6: Page #acme-payments-oncall and declare SEV-2 for more than 15 stuck orders within 10 minutes - Supported by source 2. All claims are fully faithful.,,
+q012,We rotated our webhook secret and are seeing ERR_ACME_SIG_MISMATCH 401 errors. What env flag enables dual-secret validation and what is the secret cache TTL?,"Dual-secret validation is enabled by setting `ENABLE_DUAL_WEBHOOK_SECRET=true` and the secret cache TTL is 300 seconds [1]. 1. Check AWS Secrets Manager under `prod/acme/payments/webhook-secret` to verify the active version stage (`AWSCURRENT` vs `AWSPREVIOUS`) [1]. 2. Confirm the `acme-webhook-ingestor` deployment has reloaded its secret cache [1]. 3. Verify dual-secret validation is enabled (`ENABLE_DUAL_WEBHOOK_SECRET=true`) so in-flight webhooks signed with the previous secret are accepted during the 24-hour rotation window [1]. 4. If pods are still serving stale secrets, run a rolling restart: `kubectl rollout restart deploy/acme-webhook-ingestor -n acme-prod` [1]. 5. Replay failed events from the gateway dashboard once HTTP 200 rates return above 99% [1].","<sources>
 <source number=""1"" file=""tenants/acme/runbook-webhook-signature-failures.md"" section=""Webhook Signature Failures After Secret Rotation &gt; Triage Steps"">
 1. Check AWS Secrets Manager under `prod/acme/payments/webhook-secret` to verify the active version stage (`AWSCURRENT` vs `AWSPREVIOUS`).
 2. Confirm the `acme-webhook-ingestor` deployment has reloaded its secret cache (cache TTL is 300 seconds).
@@ -50,23 +435,31 @@ Spike in HTTP 401 responses on `/webhooks/payments` with log error `ERR_ACME_SIG
 - If signature failures persist more than 15 minutes after restart, roll back to `AWSPREVIOUS` and notify the Acme Security team in `#acme-sec-ops`.
 </source>
 
-<source number=""4"" file=""tenants/acme/runbook-orders-stuck-pending.md"" section=""Orders Stuck in Pending After Successful Payment &gt; Triage Steps"">
-1. Look up the `acme_order_id` in the internal Admin Portal and copy the `gateway_payment_id`.
-2. Check the `acme-payment-reconcile-dlq` SQS queue for failed callback messages matching that ID.
-3. Verify whether the gateway webhook returned HTTP 500 or timed out (greater than 5 seconds).
-4. If the payment is `captured` at the gateway, trigger a manual sync using `POST /internal/v1/orders/{acme_order_id}/reconcile`.
-5. Confirm the order transitions to `CONFIRMED` and that the receipt email is dispatched.
+<source number=""4"" file=""public/razorpay-webhooks.md"" section=""Razorpay Webhooks &gt; Signature Validation &gt; Verification Rules"">
+1. Read the raw, unparsed HTTP request body bytes (do not re-serialize parsed JSON, as whitespace or key ordering changes break the signature).
+2. Compute an HMAC-SHA256 digest using your webhook secret as the key and the raw request body as the message.
+3. Compare the computed hex digest with `X-Razorpay-Signature` using a constant-time comparison function (`hmac.compare_digest`).
+4. Reject requests with missing or mismatched signatures with HTTP `400` or `401`.
+
+```python
+import hmac
+import hashlib
+
+def verify_razorpay_webhook(raw_body: bytes, signature_header: str, secret: str) -> bool:
+    expected = hmac.new(
+        secret.encode(""utf-8""),
+        raw_body,
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature_header)
+```
 </source>
 
-<source number=""5"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Triage Steps"">
-1. Query the `acme_ledger_entries` table by `customer_id` and `amount` for the last 24 hours.
-2. Compare the `idempotency_key` on both gateway attempts. Identical keys indicate a gateway bug; different keys indicate a client-side retry bug in Acme Checkout.
-3. Check whether one of the charges is only an authorization hold (`authorized` but not `captured`). Authorization holds auto-release in 7 business days and do not require a refund.
-4. If both charges are `captured`, issue a full refund on the second `gateway_payment_id` with reason `ACME_DUP_CHARGE`.
-5. Tag the support ticket with `dup-charge-verified` so it is included in the weekly Friday reconciliation report.
+<source number=""5"" file=""public/razorpay-webhooks.md"" section=""Razorpay Webhooks &gt; Signature Validation"">
+Razorpay signs every webhook payload using HMAC-SHA256 with your configured webhook secret and includes the hex digest in the `X-Razorpay-Signature` request header.
 </source>
-</sources>",True,1. Claim: 'The dual-secret validation is enabled using the environment flag ENABLE_DUAL_WEBHOOK_SECRET=true'. Source 1 states: 'Verify dual-secret validation is enabled (ENABLE_DUAL_WEBHOOK_SECRET=true)'. This is supported. 2. Claim: 'The secret cache TTL is 300 seconds'. Source 1 states: '(cache TTL is 300 seconds)'. This is supported.,,
-q013,"During a duplicate charge investigation at Acme, what refund reason code should we pass and above what dollar amount do we need Finance Lead sign-off?",Use the refund reason code 'ACME_DUP_CHARGE' [2]. Refunds exceeding $500 require approval from the Acme Finance Lead [1].,"<sources>
+</sources>",True,"Claim 1: Dual-secret validation is enabled by setting ENABLE_DUAL_WEBHOOK_SECRET=true and the secret cache TTL is 300 seconds (Supported by Source 1). Claim 2: Check AWS Secrets Manager under prod/acme/payments/webhook-secret to verify the active version stage (AWSCURRENT vs AWSPREVIOUS) (Supported by Source 1). Claim 3: Confirm the acme-webhook-ingestor deployment has reloaded its secret cache (Supported by Source 1). Claim 4: Verify dual-secret validation is enabled (ENABLE_DUAL_WEBHOOK_SECRET=true) so in-flight webhooks signed with the previous secret are accepted during the 24-hour rotation window (Supported by Source 1). Claim 5: If pods are still serving stale secrets, run a rolling restart: kubectl rollout restart deploy/acme-webhook-ingestor -n acme-prod (Supported by Source 1). Claim 6: Replay failed events from the gateway dashboard once HTTP 200 rates return above 99% (Supported by Source 1). Every factual claim in the answer is directly supported by the sources.",,
+q013,"During a duplicate charge investigation at Acme, what refund reason code should we pass and above what dollar amount do we need Finance Lead sign-off?","For duplicate charges at Acme, issue the refund with reason ACME_DUP_CHARGE, and obtain Acme Finance Lead approval for refunds above $500 [1, 2].","<sources>
 <source number=""1"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Escalation"">
 - Refunds above $500 require approval from the Acme Finance Lead before execution.
 </source>
@@ -79,24 +472,30 @@ q013,"During a duplicate charge investigation at Acme, what refund reason code s
 5. Tag the support ticket with `dup-charge-verified` so it is included in the weekly Friday reconciliation report.
 </source>
 
-<source number=""3"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Symptoms"">
+<source number=""3"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Common Dispute Reason Codes (`reason`)"">
+- `fraudulent`: Cardholder claims they did not authorize the payment.
+- `duplicate`: Cardholder claims they were billed multiple times for the same item/service.
+- `product_not_received`: Goods or services were never delivered.
+- `product_unacceptable`: Goods arrived damaged, defective, or materially different from the description.
+- `subscription_canceled`: Customer was billed after requesting cancellation.
+- `credit_not_processed`: Customer expected a refund that has not appeared.
+- `general`: Uncategorized dispute reason from the issuer.
+</source>
+
+<source number=""4"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Symptoms"">
 Customer reports being charged twice for the same checkout session within a 5-minute window.
 </source>
 
-<source number=""4"" file=""tenants/acme/runbook-orders-stuck-pending.md"" section=""Orders Stuck in Pending After Successful Payment &gt; Triage Steps"">
-1. Look up the `acme_order_id` in the internal Admin Portal and copy the `gateway_payment_id`.
-2. Check the `acme-payment-reconcile-dlq` SQS queue for failed callback messages matching that ID.
-3. Verify whether the gateway webhook returned HTTP 500 or timed out (greater than 5 seconds).
-4. If the payment is `captured` at the gateway, trigger a manual sync using `POST /internal/v1/orders/{acme_order_id}/reconcile`.
-5. Confirm the order transitions to `CONFIRMED` and that the receipt email is dispatched.
+<source number=""5"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Overview"">
+You can refund a successful charge in full or in part using `POST /v1/refunds` by passing either the `payment_intent` ID (`pi_...`) or `charge` ID (`ch_...`). If a PaymentIntent was only authorized (`requires_capture`) and not yet captured, canceling the PaymentIntent releases the authorization hold immediately instead of creating a refund.
 </source>
-
-<source number=""5"" file=""tenants/acme/runbook-orders-stuck-pending.md"" section=""Orders Stuck in Pending After Successful Payment &gt; Escalation"">
-- Single order: On-call engineer resolves via manual reconcile.
-- More than 15 stuck orders within 10 minutes: Page `#acme-payments-oncall` and declare a SEV-2 incident.
-</source>
-</sources>",True,"1. The claim 'Use the refund reason code ACME_DUP_CHARGE' is supported by source [2], step 4. 2. The claim 'Refunds exceeding $500 require approval from the Acme Finance Lead' is supported by source [1]. All factual claims are supported.",,
-q014,Globex's bank payout didn't arrive by 2 PM today. What is our rolling reserve threshold and above what batch amount must we escalate to the Treasury Director?,"Globex's rolling reserve threshold is 5% of monthly GMV [2]. You must escalate any delayed settlement batch exceeding $25,000 to the Globex Treasury Director within 2 hours of detection [3].","<sources>
+</sources>",True,"Claim 1: For duplicate charges at Acme, issue the refund with reason ACME_DUP_CHARGE - supported by source 2 ('issue a full refund on the second gateway_payment_id with reason ACME_DUP_CHARGE'). Claim 2: obtain Acme Finance Lead approval for refunds above $500 - supported by source 1 ('Refunds above $500 require approval from the Acme Finance Lead before execution'). All claims are faithful to the sources.",,
+q014,Globex's bank payout didn't arrive by 2 PM today. What is our rolling reserve threshold and above what batch amount must we escalate to the Treasury Director?,"Globex's rolling reserve threshold is 5% of monthly GMV, and any delayed settlement batch exceeding $25,000 must be escalated to the Globex Treasury Director within 2 hours of detection [2, 3].
+1. Open the gateway Settlements dashboard and check the batch status (`processed`, `on_hold`, or `failed`) [2].
+2. Check if Globex's rolling reserve threshold (5% of monthly GMV) was triggered due to a dispute spike [2].
+3. Verify the UTR / trace number in the `globex-treasury-recon` dashboard against the bank's incoming wire feed [2].
+4. If status is `on_hold`, check for pending KYC or compliance document requests in the gateway portal [2].
+5. Export the settlement batch CSV and attach it to a Jira ticket in the `GLX-FIN` project [2].","<sources>
 <source number=""1"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Symptoms"">
 Expected bank payout has not arrived in Globex's primary operating account by 2:00 PM local time on the scheduled payout date.
 </source>
@@ -120,8 +519,8 @@ Globex operates on a **T+2 business day** settlement cycle for domestic card pay
 <source number=""5"" file=""tenants/globex/runbook-refund-stuck-processing.md"" section=""Refund Stuck in Processing &gt; Escalation"">
 - If more than 20 refunds are stuck in `PROCESSING` simultaneously, escalate to `#globex-payments-eng` to check gateway API health.
 </source>
-</sources>",True,"Claim 1: The rolling reserve threshold is 5% of monthly GMV. Supported by source 2. Claim 2: Any delayed settlement batch exceeding $25,000 must be escalated to the Globex Treasury Director within 2 hours of detection. Supported by source 3.",,
-q015,A refund has been stuck in PROCESSING in Globex's OMS for over 48 hours. How often does globex-refund-poller run and where do we route expired card failures?,"The globex-refund-poller cron job runs every 30 minutes [2]. If a refund failure is caused by an expired card, the ticket should be routed to globex-manual-payouts for an alternate bank transfer [2].","<sources>
+</sources>",True,"Claim 1: Globex's rolling reserve threshold is 5% of monthly GMV - supported by Source 2. Claim 2: Any delayed settlement batch exceeding $25,000 must be escalated to the Globex Treasury Director within 2 hours of detection - supported by Source 3. Claim 3: Open the gateway Settlements dashboard and check the batch status (processed, on_hold, or failed) - supported by Source 2. Claim 4: Check if Globex's rolling reserve threshold (5% of monthly GMV) was triggered due to a dispute spike - supported by Source 2. Claim 5: Verify the UTR / trace number in the globex-treasury-recon dashboard against the bank's incoming wire feed - supported by Source 2. Claim 6: If status is on_hold, check for pending KYC or compliance document requests in the gateway portal - supported by Source 2. Claim 7: Export the settlement batch CSV and attach it to a Jira ticket in the GLX-FIN project - supported by Source 2. All factual claims are supported.",,
+q015,A refund has been stuck in PROCESSING in Globex's OMS for over 48 hours. How often does globex-refund-poller run and where do we route expired card failures?,"The globex-refund-poller cron job runs every 30 minutes [2], and expired card failures must be routed to the globex-manual-payouts ticket queue [2]. 1. Retrieve the globex_refund_id and gateway_refund_id from the OMS refund tab [2]. 2. Inspect the globex-refund-poller cron job logs (runs every 30 minutes) to see if status polling is failing with HTTP 429 rate limits [2]. 3. Query the gateway refund API directly to check the actual status (pending, succeeded, or failed) [2]. 4. If the gateway shows succeeded with an ARN, update the OMS record manually and send the ARN to the customer [2]. 5. If the gateway shows failed due to an expired card, route the ticket to globex-manual-payouts for an alternate bank transfer [2].","<sources>
 <source number=""1"" file=""tenants/globex/runbook-refund-stuck-processing.md"" section=""Refund Stuck in Processing &gt; Symptoms"">
 A customer refund remains in `PROCESSING` state in Globex's Order Management System (OMS) for more than 48 hours.
 </source>
@@ -149,13 +548,33 @@ A customer refund remains in `PROCESSING` state in Globex's Order Management Sys
 4. If status is `on_hold`, check for pending KYC or compliance document requests in the gateway portal.
 5. Export the settlement batch CSV and attach it to a Jira ticket in the `GLX-FIN` project.
 </source>
-</sources>",True,"Claim 1: The globex-refund-poller cron job runs every 30 minutes. Source 2 states: 'Inspect the globex-refund-poller cron job logs (runs every 30 minutes)'. This matches. Claim 2: If a refund failure is caused by an expired card, the ticket should be routed to globex-manual-payouts for an alternate bank transfer. Source 2 states: 'If the gateway shows failed due to an expired card, route the ticket to globex-manual-payouts for an alternate bank transfer.' This matches.",,
-q016,webhook broken 401 after key change help,"To resolve 401 signature failures following secret rotation: 1. Check AWS Secrets Manager to verify the active version stage (`AWSCURRENT` vs `AWSPREVIOUS`) [2]. 2. Confirm the `acme-webhook-ingestor` deployment has reloaded its cache (TTL is 300 seconds) [2]. 3. Verify `ENABLE_DUAL_WEBHOOK_SECRET=true` is enabled to allow in-flight webhooks signed with the previous secret [2]. 4. If stale secrets persist, perform a rolling restart: `kubectl rollout restart deploy/acme-webhook-ingestor -n acme-prod` [2]. 5. If failures continue for more than 15 minutes after the restart, roll back to `AWSPREVIOUS` and notify #acme-sec-ops [3].","<sources>
-<source number=""1"" file=""tenants/acme/runbook-webhook-signature-failures.md"" section=""Webhook Signature Failures After Secret Rotation &gt; Symptoms"">
+</sources>",True,"Claim 1: The globex-refund-poller cron job runs every 30 minutes - Supported by Source 2. Claim 2: expired card failures must be routed to the globex-manual-payouts ticket queue - Supported by Source 2 ('route the ticket to `globex-manual-payouts`'). Claims 3-7 (Steps 1 to 5 from the answer): Retrieve ids, inspect logs for HTTP 429, query gateway refund API, update OMS if succeeded with ARN, route to globex-manual-payouts if failed - All explicitly supported by Source 2. Every factual claim is directly backed by the sources.",,
+q016,webhook broken 401 after key change help,"Spike in HTTP 401 responses on `/webhooks/payments` with log error `ERR_ACME_SIG_MISMATCH` is happening immediately following a scheduled secret rotation [2]. 1. Check AWS Secrets Manager under `prod/acme/payments/webhook-secret` to verify the active version stage (`AWSCURRENT` vs `AWSPREVIOUS`) [3]. 2. Confirm the `acme-webhook-ingestor` deployment has reloaded its secret cache (cache TTL is 300 seconds) [3]. 3. Verify dual-secret validation is enabled (`ENABLE_DUAL_WEBHOOK_SECRET=true`) so in-flight webhooks signed with the previous secret are accepted during the 24-hour rotation window [3]. 4. If pods are still serving stale secrets, run a rolling restart: `kubectl rollout restart deploy/acme-webhook-ingestor -n acme-prod` [3]. 5. Replay failed events from the gateway dashboard once HTTP 200 rates return above 99% [3].","<sources>
+<source number=""1"" file=""public/razorpay-webhooks.md"" section=""Razorpay Webhooks &gt; Signature Validation &gt; Verification Rules"">
+1. Read the raw, unparsed HTTP request body bytes (do not re-serialize parsed JSON, as whitespace or key ordering changes break the signature).
+2. Compute an HMAC-SHA256 digest using your webhook secret as the key and the raw request body as the message.
+3. Compare the computed hex digest with `X-Razorpay-Signature` using a constant-time comparison function (`hmac.compare_digest`).
+4. Reject requests with missing or mismatched signatures with HTTP `400` or `401`.
+
+```python
+import hmac
+import hashlib
+
+def verify_razorpay_webhook(raw_body: bytes, signature_header: str, secret: str) -> bool:
+    expected = hmac.new(
+        secret.encode(""utf-8""),
+        raw_body,
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature_header)
+```
+</source>
+
+<source number=""2"" file=""tenants/acme/runbook-webhook-signature-failures.md"" section=""Webhook Signature Failures After Secret Rotation &gt; Symptoms"">
 Spike in HTTP 401 responses on `/webhooks/payments` with log error `ERR_ACME_SIG_MISMATCH` immediately following a scheduled secret rotation.
 </source>
 
-<source number=""2"" file=""tenants/acme/runbook-webhook-signature-failures.md"" section=""Webhook Signature Failures After Secret Rotation &gt; Triage Steps"">
+<source number=""3"" file=""tenants/acme/runbook-webhook-signature-failures.md"" section=""Webhook Signature Failures After Secret Rotation &gt; Triage Steps"">
 1. Check AWS Secrets Manager under `prod/acme/payments/webhook-secret` to verify the active version stage (`AWSCURRENT` vs `AWSPREVIOUS`).
 2. Confirm the `acme-webhook-ingestor` deployment has reloaded its secret cache (cache TTL is 300 seconds).
 3. Verify dual-secret validation is enabled (`ENABLE_DUAL_WEBHOOK_SECRET=true`) so in-flight webhooks signed with the previous secret are accepted during the 24-hour rotation window.
@@ -163,32 +582,41 @@ Spike in HTTP 401 responses on `/webhooks/payments` with log error `ERR_ACME_SIG
 5. Replay failed events from the gateway dashboard once HTTP 200 rates return above 99%.
 </source>
 
-<source number=""3"" file=""tenants/acme/runbook-webhook-signature-failures.md"" section=""Webhook Signature Failures After Secret Rotation &gt; Escalation"">
+<source number=""4"" file=""tenants/acme/runbook-webhook-signature-failures.md"" section=""Webhook Signature Failures After Secret Rotation &gt; Escalation"">
 - If signature failures persist more than 15 minutes after restart, roll back to `AWSPREVIOUS` and notify the Acme Security team in `#acme-sec-ops`.
 </source>
 
-<source number=""4"" file=""tenants/acme/runbook-orders-stuck-pending.md"" section=""Orders Stuck in Pending After Successful Payment &gt; Triage Steps"">
-1. Look up the `acme_order_id` in the internal Admin Portal and copy the `gateway_payment_id`.
-2. Check the `acme-payment-reconcile-dlq` SQS queue for failed callback messages matching that ID.
-3. Verify whether the gateway webhook returned HTTP 500 or timed out (greater than 5 seconds).
-4. If the payment is `captured` at the gateway, trigger a manual sync using `POST /internal/v1/orders/{acme_order_id}/reconcile`.
-5. Confirm the order transitions to `CONFIRMED` and that the receipt email is dispatched.
+<source number=""5"" file=""public/razorpay-webhooks.md"" section=""Razorpay Webhooks &gt; Key Webhook Events"">
+- `payment.authorized`: A payment has been authorized by the customer's bank or wallet and is ready for capture.
+- `payment.captured`: Funds have been captured and queued for settlement.
+- `payment.failed`: A payment attempt failed during authentication, authorization, or capture.
+- `order.paid`: An order's full amount has been paid and captured.
+- `refund.created`: A refund request has been initiated.
+- `refund.processed`: A refund has been successfully processed to the customer's payment method.
+- `refund.failed`: A refund could not be completed.
+- `settlement.processed`: A settlement batch has been transferred to your bank account.
 </source>
-
-<source number=""5"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Triage Steps"">
-1. Query the `acme_ledger_entries` table by `customer_id` and `amount` for the last 24 hours.
-2. Compare the `idempotency_key` on both gateway attempts. Identical keys indicate a gateway bug; different keys indicate a client-side retry bug in Acme Checkout.
-3. Check whether one of the charges is only an authorization hold (`authorized` but not `captured`). Authorization holds auto-release in 7 business days and do not require a refund.
-4. If both charges are `captured`, issue a full refund on the second `gateway_payment_id` with reason `ACME_DUP_CHARGE`.
-5. Tag the support ticket with `dup-charge-verified` so it is included in the weekly Friday reconciliation report.
-</source>
-</sources>",True,The answer provides a sequence of triage steps for signature failures. 1. Checking AWS Secrets Manager stages (AWSCURRENT/AWSPREVIOUS) is supported by Source 2. 2. Confirming cache reload/TTL (300 seconds) is supported by Source 2. 3. Verifying ENABLE_DUAL_WEBHOOK_SECRET=true for in-flight webhooks is supported by Source 2. 4. Rolling restart command `kubectl rollout restart deploy/acme-webhook-ingestor -n acme-prod` is supported by Source 2. 5. Rolling back after 15 minutes of persistent failure and notifying #acme-sec-ops is supported by Source 3. All factual claims are faithful to the sources.,,
-q017,customer charged twice same order what do i do,"1. Query `acme_ledger_entries` by `customer_id` and `amount` for the last 24 hours [2]. 2. Compare the `idempotency_key` on both gateway attempts to identify if the issue is a gateway bug or a client-side retry bug [2]. 3. Check if one charge is an authorization hold, which auto-releases in 7 business days and requires no refund [2]. 4. If both are `captured`, issue a full refund on the second `gateway_payment_id` with reason `ACME_DUP_CHARGE`, ensuring you seek approval from the Acme Finance Lead if the refund exceeds $500 [2, 5]. 5. Tag the support ticket with `dup-charge-verified` for the weekly reconciliation report [2].","<sources>
+</sources>",True,"1. Claim: Spike in HTTP 401 responses on /webhooks/payments with log error ERR_ACME_SIG_MISMATCH is happening immediately following a scheduled secret rotation. Supported by Source 2. 2. Claim: Check AWS Secrets Manager under prod/acme/payments/webhook-secret to verify the active version stage (AWSCURRENT vs AWSPREVIOUS). Supported by Source 3. 3. Claim: Confirm the acme-webhook-ingestor deployment has reloaded its secret cache (cache TTL is 300 seconds). Supported by Source 3. 4. Claim: Verify dual-secret validation is enabled (ENABLE_DUAL_WEBHOOK_SECRET=true) so in-flight webhooks signed with the previous secret are accepted during the 24-hour rotation window. Supported by Source 3. 5. Claim: If pods are still serving stale secrets, run a rolling restart: kubectl rollout restart deploy/acme-webhook-ingestor -n acme-prod. Supported by Source 3. 6. Claim: Replay failed events from the gateway dashboard once HTTP 200 rates return above 99%. Supported by Source 3. All claims are supported.",,
+q017,customer charged twice same order what do i do,"Query the `acme_ledger_entries` table by `customer_id` and `amount` for the last 24 hours [4]. 1. Compare the `idempotency_key` on both gateway attempts; identical keys indicate a gateway bug, while different keys indicate a client-side retry bug in Acme Checkout [4]. 2. Check whether one of the charges is only an authorization hold (`authorized` but not `captured`), which auto-releases in 7 business days and does not require a refund [4]. 3. If both charges are `captured`, issue a full refund on the second `gateway_payment_id` with reason `ACME_DUP_CHARGE` [4]. 4. Tag the support ticket with `dup-charge-verified` so it is included in the weekly Friday reconciliation report [4].","<sources>
 <source number=""1"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Symptoms"">
 Customer reports being charged twice for the same checkout session within a 5-minute window.
 </source>
 
-<source number=""2"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Triage Steps"">
+<source number=""2"" file=""public/stripe-idempotent-requests.md"" section=""Stripe Idempotent Requests &gt; Overview"">
+The Stripe API supports idempotency so you can safely retry `POST` requests without accidentally performing the same operation twice (such as charging a customer twice after a network timeout). `GET` and `DELETE` requests are idempotent by definition and do not require an idempotency key.
+</source>
+
+<source number=""3"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Common Dispute Reason Codes (`reason`)"">
+- `fraudulent`: Cardholder claims they did not authorize the payment.
+- `duplicate`: Cardholder claims they were billed multiple times for the same item/service.
+- `product_not_received`: Goods or services were never delivered.
+- `product_unacceptable`: Goods arrived damaged, defective, or materially different from the description.
+- `subscription_canceled`: Customer was billed after requesting cancellation.
+- `credit_not_processed`: Customer expected a refund that has not appeared.
+- `general`: Uncategorized dispute reason from the issuer.
+</source>
+
+<source number=""4"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Triage Steps"">
 1. Query the `acme_ledger_entries` table by `customer_id` and `amount` for the last 24 hours.
 2. Compare the `idempotency_key` on both gateway attempts. Identical keys indicate a gateway bug; different keys indicate a client-side retry bug in Acme Checkout.
 3. Check whether one of the charges is only an authorization hold (`authorized` but not `captured`). Authorization holds auto-release in 7 business days and do not require a refund.
@@ -196,20 +624,82 @@ Customer reports being charged twice for the same checkout session within a 5-mi
 5. Tag the support ticket with `dup-charge-verified` so it is included in the weekly Friday reconciliation report.
 </source>
 
-<source number=""3"" file=""tenants/acme/runbook-orders-stuck-pending.md"" section=""Orders Stuck in Pending After Successful Payment &gt; Escalation"">
-- Single order: On-call engineer resolves via manual reconcile.
-- More than 15 stuck orders within 10 minutes: Page `#acme-payments-oncall` and declare a SEV-2 incident.
+<source number=""5"" file=""public/razorpay-webhooks.md"" section=""Razorpay Webhooks &gt; Key Webhook Events"">
+- `payment.authorized`: A payment has been authorized by the customer's bank or wallet and is ready for capture.
+- `payment.captured`: Funds have been captured and queued for settlement.
+- `payment.failed`: A payment attempt failed during authentication, authorization, or capture.
+- `order.paid`: An order's full amount has been paid and captured.
+- `refund.created`: A refund request has been initiated.
+- `refund.processed`: A refund has been successfully processed to the customer's payment method.
+- `refund.failed`: A refund could not be completed.
+- `settlement.processed`: A settlement batch has been transferred to your bank account.
+</source>
+</sources>",True,Every factual claim in the answer is directly supported by Source 4: querying `acme_ledger_entries` by `customer_id` and `amount` for the last 24 hours; comparing `idempotency_key` and identifying identical keys as a gateway bug and different keys as a client-side retry bug in Acme Checkout; checking for an authorization hold (`authorized` vs `captured`) that auto-releases in 7 business days without requiring a refund; issuing a full refund on the second `gateway_payment_id` with reason `ACME_DUP_CHARGE` if both are `captured`; and tagging the support ticket with `dup-charge-verified` for the weekly Friday reconciliation report. All claims are faithful.,,
+q018,payout late missing bank money today,"The expected bank payout has not arrived in Globex's primary operating account by 2:00 PM local time on the scheduled payout date [1]. 1. Check if today is affected by bank holidays, which shift the payout to the next business day [3]. 2. Verify whether the payment is within the standard cycle of a T+2 business day settlement for domestic card payments or T+4 business days for international cards [3].","<sources>
+<source number=""1"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Symptoms"">
+Expected bank payout has not arrived in Globex's primary operating account by 2:00 PM local time on the scheduled payout date.
 </source>
 
-<source number=""4"" file=""tenants/acme/runbook-orders-stuck-pending.md"" section=""Orders Stuck in Pending After Successful Payment &gt; Symptoms"">
-Customer reports a successful debit, the gateway dashboard shows `captured`, but Acme's order status remains `PENDING_PAYMENT` for more than 10 minutes.
+<source number=""2"" file=""public/razorpay-error-codes.md"" section=""Razorpay Payment Error Codes &gt; Top-Level Error Codes"">
+- `BAD_REQUEST_ERROR` (HTTP `400`): Invalid request payload, missing required parameters, expired order, or currency mismatch. Do not retry without fixing the request.
+- `GATEWAY_ERROR` (HTTP `502` / `504`): Upstream bank, NPCI (UPI), or card network failed or timed out. Safe to retry with a new attempt.
+- `SERVER_ERROR` (HTTP `500`): Internal Razorpay processing failure. Retry with exponential backoff.
 </source>
 
-<source number=""5"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Escalation"">
-- Refunds above $500 require approval from the Acme Finance Lead before execution.
+<source number=""3"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Standard Cycle"">
+Globex operates on a **T+2 business day** settlement cycle for domestic card payments and **T+4 business days** for international cards. Bank holidays shift the payout to the next business day.
 </source>
-</sources>",True,"1. Claim: Query `acme_ledger_entries` by `customer_id` and `amount` for the last 24 hours. Source [2] confirms this. 2. Claim: Compare `idempotency_key` to identify gateway vs client-side bug. Source [2] confirms this. 3. Claim: Auth holds auto-release in 7 business days and require no refund. Source [2] confirms this. 4. Claim: If both captured, refund second `gateway_payment_id` with reason `ACME_DUP_CHARGE` and seek approval from Finance Lead if > $500. Source [2] specifies the refund process and reason, and Source [5] specifies the approval threshold. 5. Claim: Tag ticket with `dup-charge-verified` for the weekly report. Source [2] confirms this. All claims are supported by the provided sources.",,
-q020,"Customer ka payment kat gaya hai par order abhi bhi pending dikha raha hai, kya check karein?","If an order is stuck in PENDING_PAYMENT despite a successful debit, perform the following steps: 1. Look up the acme_order_id in the Admin Portal and copy the gateway_payment_id [3]. 2. Check the acme-payment-reconcile-dlq SQS queue for failed callback messages [3]. 3. Verify if the gateway webhook returned an HTTP 500 or timed out (> 5 seconds) [3]. 4. If the payment is captured at the gateway, trigger a manual sync via POST /internal/v1/orders/{acme_order_id}/reconcile [3]. 5. Confirm the order transitions to CONFIRMED and the receipt is sent [3]. If there are more than 15 stuck orders in 10 minutes, page #acme-payments-oncall and declare a SEV-2 incident [2].","<sources>
+
+<source number=""4"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Refund Lifecycle and Statuses"">
+- `pending`: Refund has been created and submitted to the banking partner/network.
+- `processed`: Refund has been completed by the bank/network. The `acquirer_data` object populates `rrn` (Retrieval Reference Number for UPI/IMPS) or `arn` (Acquirer Reference Number for cards) so customers can trace the credit with their bank.
+- `failed`: Refund failed (for example, closed bank account or expired card); Razorpay credits the amount back to your merchant balance or initiates an alternate payout link.
+</source>
+
+<source number=""5"" file=""public/razorpay-error-codes.md"" section=""Razorpay Payment Error Codes &gt; Error Sources and Steps &gt; Error Sources (`error.source`)"">
+- `customer`: Invalid card details, insufficient balance, wrong OTP/PIN, or user cancellation.
+- `bank`: Issuing bank declined the transaction, bank server downtime, or 3DS authentication failure.
+- `gateway`: Upstream payment gateway or card network timeout/error.
+- `business`: Merchant configuration issue (inactive payment method, currency not enabled, account limit exceeded).
+- `network`: Connectivity failure between components.
+</source>
+</sources>",True,"Claim 1: The expected bank payout has not arrived in Globex's primary operating account by 2:00 PM local time on the scheduled payout date. (Supported by Source 1). Claim 2: Check if today is affected by bank holidays, which shift the payout to the next business day. (Supported by Source 3). Claim 3: Verify whether the payment is within the standard cycle of a T+2 business day settlement for domestic card payments or T+4 business days for international cards. (Supported by Source 3). All claims are explicitly backed by the sources.",,
+q019,Razorpay refund kab tak aayega customer ke account mein normal vs instant?,"Normal refunds take 5 to 7 working days to reflect in the customer's bank account or card statement [2], while instant refunds settle funds to the customer within minutes for eligible payment methods [1]. 1. For normal refunds, use the default mode (`""speed"": ""normal"""") which processes through standard banking or card network clearing cycles [2]. 2. For instant refunds, trigger them by passing `""speed"": ""optimum""` when creating a refund [1]. 3. Note that if the payment method does not support instant refunds or your Razorpay settlement balance is insufficient, Razorpay automatically falls back to `normal` speed (`speed_processed` returns `""normal"""") [1].","<sources>
+<source number=""1"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Refund Speeds &gt; Instant Refunds"">
+- Triggered by passing `""speed"": ""optimum""` when creating a refund.
+- For eligible payment methods (UPI, IMPS-enabled netbanking, supported debit/credit cards), funds settle to the customer within **minutes**.
+- If the payment method does not support instant refunds or your Razorpay settlement balance is insufficient, Razorpay automatically falls back to `normal` speed (`speed_processed` returns `""normal""`).
+</source>
+
+<source number=""2"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Refund Speeds &gt; Normal Refunds"">
+- Default mode for all refunds (`""speed"": ""normal""`).
+- Processed through standard banking/card network clearing cycles.
+- Takes **5 to 7 working days** to reflect in the customer's bank account or card statement.
+- Carries no additional refund processing fee.
+</source>
+
+<source number=""3"" file=""public/razorpay-webhooks.md"" section=""Razorpay Webhooks &gt; Key Webhook Events"">
+- `payment.authorized`: A payment has been authorized by the customer's bank or wallet and is ready for capture.
+- `payment.captured`: Funds have been captured and queued for settlement.
+- `payment.failed`: A payment attempt failed during authentication, authorization, or capture.
+- `order.paid`: An order's full amount has been paid and captured.
+- `refund.created`: A refund request has been initiated.
+- `refund.processed`: A refund has been successfully processed to the customer's payment method.
+- `refund.failed`: A refund could not be completed.
+- `settlement.processed`: A settlement batch has been transferred to your bank account.
+</source>
+
+<source number=""4"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Overview"">
+Refunds return funds to a customer for a payment that is in the `captured` state. You can issue full or partial refunds via the Razorpay Dashboard or `POST /v1/payments/{payment_id}/refund`. Payments that are only `authorized` (not captured) cannot be refunded; they auto-void if not captured within the authorization window.
+</source>
+
+<source number=""5"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Refund Lifecycle and Statuses"">
+- `pending`: Refund has been created and submitted to the banking partner/network.
+- `processed`: Refund has been completed by the bank/network. The `acquirer_data` object populates `rrn` (Retrieval Reference Number for UPI/IMPS) or `arn` (Acquirer Reference Number for cards) so customers can trace the credit with their bank.
+- `failed`: Refund failed (for example, closed bank account or expired card); Razorpay credits the amount back to your merchant balance or initiates an alternate payout link.
+</source>
+</sources>",True,"Claim 1: Normal refunds take 5 to 7 working days to reflect in the customer's bank account or card statement (Source 2). Claim 2: Instant refunds settle funds to the customer within minutes for eligible payment methods (Source 1). Claim 3: Normal refunds use the default mode (""speed"": ""normal"") which processes through standard banking or card network clearing cycles (Source 2). Claim 4: Instant refunds are triggered by passing ""speed"": ""optimum"" when creating a refund (Source 1). Claim 5: If the payment method does not support instant refunds or your Razorpay settlement balance is insufficient, Razorpay automatically falls back to normal speed (`speed_processed` returns ""normal"") (Source 1). All claims are fully supported by the provided sources.",,
+q020,"Customer ka payment kat gaya hai par order abhi bhi pending dikha raha hai, kya check karein?","Look up the `acme_order_id` in the internal Admin Portal and copy the `gateway_payment_id` [3]. 1. Look up the `acme_order_id` in the internal Admin Portal and copy the `gateway_payment_id` [3]. 2. Check the `acme-payment-reconcile-dlq` SQS queue for failed callback messages matching that ID [3]. 3. Verify whether the gateway webhook returned HTTP 500 or timed out (greater than 5 seconds) [3]. 4. If the payment is `captured` at the gateway, trigger a manual sync using `POST /internal/v1/orders/{acme_order_id}/reconcile` [3]. 5. Confirm the order transitions to `CONFIRMED` and that the receipt email is dispatched [3].","<sources>
 <source number=""1"" file=""tenants/acme/runbook-orders-stuck-pending.md"" section=""Orders Stuck in Pending After Successful Payment &gt; Symptoms"">
 Customer reports a successful debit, the gateway dashboard shows `captured`, but Acme's order status remains `PENDING_PAYMENT` for more than 10 minutes.
 </source>
@@ -227,48 +717,138 @@ Customer reports a successful debit, the gateway dashboard shows `captured`, but
 5. Confirm the order transitions to `CONFIRMED` and that the receipt email is dispatched.
 </source>
 
-<source number=""4"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Symptoms"">
-Customer reports being charged twice for the same checkout session within a 5-minute window.
+<source number=""4"" file=""public/razorpay-webhooks.md"" section=""Razorpay Webhooks &gt; Key Webhook Events"">
+- `payment.authorized`: A payment has been authorized by the customer's bank or wallet and is ready for capture.
+- `payment.captured`: Funds have been captured and queued for settlement.
+- `payment.failed`: A payment attempt failed during authentication, authorization, or capture.
+- `order.paid`: An order's full amount has been paid and captured.
+- `refund.created`: A refund request has been initiated.
+- `refund.processed`: A refund has been successfully processed to the customer's payment method.
+- `refund.failed`: A refund could not be completed.
+- `settlement.processed`: A settlement batch has been transferred to your bank account.
 </source>
 
-<source number=""5"" file=""tenants/acme/runbook-duplicate-charges.md"" section=""Duplicate Charge Investigation &gt; Triage Steps"">
-1. Query the `acme_ledger_entries` table by `customer_id` and `amount` for the last 24 hours.
-2. Compare the `idempotency_key` on both gateway attempts. Identical keys indicate a gateway bug; different keys indicate a client-side retry bug in Acme Checkout.
-3. Check whether one of the charges is only an authorization hold (`authorized` but not `captured`). Authorization holds auto-release in 7 business days and do not require a refund.
-4. If both charges are `captured`, issue a full refund on the second `gateway_payment_id` with reason `ACME_DUP_CHARGE`.
-5. Tag the support ticket with `dup-charge-verified` so it is included in the weekly Friday reconciliation report.
+<source number=""5"" file=""public/runbook.md"" section=""Razorpay API – Test Runbook &gt; 3. API Integration Flow"">
+The expected payment flow is:
+
+1. Customer initiates a payment.
+2. Application backend creates an order in Razorpay.
+3. Razorpay returns a Razorpay Order ID.
+4. Application initiates Razorpay Checkout.
+5. Customer completes or cancels the payment.
+6. Razorpay returns payment details.
+7. Backend verifies the payment signature.
+8. Backend validates the authoritative payment status.
+9. Application updates its internal order/payment status.
+10. Razorpay sends webhook notifications.
+11. Application processes webhook events idempotently.
 </source>
-</sources>",True,The answer identifies six factual claims: 1. Steps to lookup ID (Supported by source 3). 2. Check SQS queue (Supported by source 3). 3. Verify webhook status (Supported by source 3). 4. Use POST endpoint for sync (Supported by source 3). 5. Verify order transition (Supported by source 3). 6. Escalation criteria (Supported by source 2). All claims are accurately reflected from the provided sources.,,
-f002,what happens if a customer's card is closed and the refund bounces?,"If the gateway status indicates the refund failed due to an expired or invalid card, you must route the ticket to the `globex-manual-payouts` team so they can process an alternate bank transfer [2].","<sources>
-<source number=""1"" file=""tenants/globex/runbook-refund-stuck-processing.md"" section=""Refund Stuck in Processing &gt; Symptoms"">
+</sources>",True,The answer lists the 5 triage steps for orders stuck in pending from source 3: 1. Look up acme_order_id in Admin Portal and copy gateway_payment_id. 2. Check acme-payment-reconcile-dlq SQS queue. 3. Verify gateway webhook returned HTTP 500 or timed out > 5 seconds. 4. Trigger manual sync using POST /internal/v1/orders/{acme_order_id}/reconcile. 5. Confirm order transitions to CONFIRMED and receipt email dispatched. All claims are fully supported by source 3.,,
+q022,refund_order_9812_1,"Pass a unique merchant reference in the `receipt` field (e.g., ""receipt"": ""refund_order_9812_1"") to track refunds cleanly across systems [1]. 1. Issue multiple partial refunds against a single `captured` payment until the sum of processed/pending refunds equals the original captured amount [1]. 2. Note that attempting to refund more than the remaining unrefunded balance returns HTTP `400` (`BAD_REQUEST_ERROR`) [1].","<sources>
+<source number=""1"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Partial Refunds and Idempotency"">
+- You can issue multiple partial refunds against a single `captured` payment until the sum of processed/pending refunds equals the original captured amount.
+- Attempting to refund more than the remaining unrefunded balance returns HTTP `400` (`BAD_REQUEST_ERROR`).
+- Pass a unique merchant reference in the `receipt` field (e.g., `""receipt"": ""refund_order_9812_1""`) to track refunds cleanly across systems.
+</source>
+
+<source number=""2"" file=""public/razorpay-webhooks.md"" section=""Razorpay Webhooks &gt; Key Webhook Events"">
+- `payment.authorized`: A payment has been authorized by the customer's bank or wallet and is ready for capture.
+- `payment.captured`: Funds have been captured and queued for settlement.
+- `payment.failed`: A payment attempt failed during authentication, authorization, or capture.
+- `order.paid`: An order's full amount has been paid and captured.
+- `refund.created`: A refund request has been initiated.
+- `refund.processed`: A refund has been successfully processed to the customer's payment method.
+- `refund.failed`: A refund could not be completed.
+- `settlement.processed`: A settlement batch has been transferred to your bank account.
+</source>
+
+<source number=""3"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Overview"">
+You can refund a successful charge in full or in part using `POST /v1/refunds` by passing either the `payment_intent` ID (`pi_...`) or `charge` ID (`ch_...`). If a PaymentIntent was only authorized (`requires_capture`) and not yet captured, canceling the PaymentIntent releases the authorization hold immediately instead of creating a refund.
+</source>
+
+<source number=""4"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Refund Failure Reasons (`failure_reason`)"">
+- `lost_or_stolen_card`: The original card was reported lost or stolen and cannot accept credits.
+- `expired_or_canceled_card`: The original card account is closed or expired and the issuer does not route credits to a replacement card.
+- `charge_for_pending_refund_disputed`: The customer initiated a chargeback/dispute while the refund was still pending.
+- `declined`: The issuing bank or card network declined the refund credit.
+- `unknown`: The bank failed the refund without specifying a detailed reason.
+</source>
+
+<source number=""5"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Refund Lifecycle and Statuses"">
+- `pending`: The refund has been created and submitted to the payment processor or bank, and is awaiting confirmation.
+- `requires_action`: Additional customer action is required to complete the refund (such as providing alternate bank account details for expired/unsupported methods).
+- `succeeded`: Stripe has successfully submitted the refund to the card network or bank.
+- `failed`: The refund was declined by the card network or bank. The refunded funds are returned to your Stripe balance.
+- `canceled`: The refund was canceled before completion.
+</source>
+</sources>",True,"Claim 1: Pass a unique merchant reference in the receipt field (e.g., ""receipt"": ""refund_order_9812_1"") to track refunds cleanly across systems. Supported by Source 1 ('Pass a unique merchant reference in the `receipt` field (e.g., ""receipt"": ""refund_order_9812_1"") to track refunds cleanly across systems.'). Claim 2: Issue multiple partial refunds against a single captured payment until the sum of processed/pending refunds equals the original captured amount. Supported by Source 1 ('You can issue multiple partial refunds against a single `captured` payment until the sum of processed/pending refunds equals the original captured amount.'). Claim 3: Note that attempting to refund more than the remaining unrefunded balance returns HTTP 400 (BAD_REQUEST_ERROR). Supported by Source 1 ('Attempting to refund more than the remaining unrefunded balance returns HTTP `400` (`BAD_REQUEST_ERROR`).'). All claims are fully supported.",,
+q023,charge_for_pending_refund_disputed,The failure reason `charge_for_pending_refund_disputed` indicates that the customer initiated a chargeback or dispute while the refund was still pending [1].,"<sources>
+<source number=""1"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Refund Failure Reasons (`failure_reason`)"">
+- `lost_or_stolen_card`: The original card was reported lost or stolen and cannot accept credits.
+- `expired_or_canceled_card`: The original card account is closed or expired and the issuer does not route credits to a replacement card.
+- `charge_for_pending_refund_disputed`: The customer initiated a chargeback/dispute while the refund was still pending.
+- `declined`: The issuing bank or card network declined the refund credit.
+- `unknown`: The bank failed the refund without specifying a detailed reason.
+</source>
+
+<source number=""2"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Dispute Lifecycle and Statuses"">
+- `warning_needs_response`: Early fraud warning or inquiry before a formal chargeback; you can refund the payment proactively to avoid a formal dispute fee.
+- `warning_under_review`: Evidence has been submitted for an inquiry.
+- `warning_closed`: Inquiry closed without escalating to a formal chargeback.
+- `needs_response`: Formal dispute requiring evidence submission before `evidence_details.due_by`.
+- `under_review`: Evidence has been submitted and is being evaluated by the issuing bank (typically takes 60–75 days).
+- `won`: The issuing bank ruled in your favor and returned the disputed funds (and fee, where eligible) to your Stripe balance.
+- `lost`: The issuing bank upheld the cardholder's claim; the disputed funds remain with the cardholder.
+</source>
+
+<source number=""3"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Overview"">
+A dispute (chargeback) occurs when a cardholder questions a payment with their issuing bank. When a dispute is opened, the card network immediately withdraws the disputed amount—plus a non-refundable dispute fee—from your Stripe balance while the case is reviewed.
+</source>
+
+<source number=""4"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Fees and Balance Impact"">
+- Refund amounts are deducted from your pending/available Stripe balance.
+- On standard pricing plans, Stripe's original payment processing fees are not returned when a charge is refunded, though Stripe charges no additional fee to issue the refund itself.
+</source>
+
+<source number=""5"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Overview"">
+You can refund a successful charge in full or in part using `POST /v1/refunds` by passing either the `payment_intent` ID (`pi_...`) or `charge` ID (`ch_...`). If a PaymentIntent was only authorized (`requires_capture`) and not yet captured, canceling the PaymentIntent releases the authorization hold immediately instead of creating a refund.
+</source>
+</sources>",True,1. Claim: 'The failure reason `charge_for_pending_refund_disputed` indicates that the customer initiated a chargeback or dispute while the refund was still pending.' Supported by Source 1: '`charge_for_pending_refund_disputed`: The customer initiated a chargeback/dispute while the refund was still pending.' 2. passed = true since every claim is directly supported by the sources.,,
+f002,what happens if a customer's card is closed and the refund bounces?,"If a customer's card account is closed or expired, Stripe marks the refund failure reason as `expired_or_canceled_card` because the issuer does not route credits to a replacement card [1], and Razorpay marks the refund as `failed` and credits the amount back to your merchant balance or initiates an alternate payout link [2]. 1. For Stripe, check the `failure_reason` field to confirm it is `expired_or_canceled_card` [1]. 2. For Razorpay, note that the refund status is `failed` due to the closed account [2]. 3. Handle the returned funds as credited back to your merchant balance or via an alternate payout link if using Razorpay [2].","<sources>
+<source number=""1"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Refund Failure Reasons (`failure_reason`)"">
+- `lost_or_stolen_card`: The original card was reported lost or stolen and cannot accept credits.
+- `expired_or_canceled_card`: The original card account is closed or expired and the issuer does not route credits to a replacement card.
+- `charge_for_pending_refund_disputed`: The customer initiated a chargeback/dispute while the refund was still pending.
+- `declined`: The issuing bank or card network declined the refund credit.
+- `unknown`: The bank failed the refund without specifying a detailed reason.
+</source>
+
+<source number=""2"" file=""public/razorpay-refunds.md"" section=""Razorpay Refunds &gt; Refund Lifecycle and Statuses"">
+- `pending`: Refund has been created and submitted to the banking partner/network.
+- `processed`: Refund has been completed by the bank/network. The `acquirer_data` object populates `rrn` (Retrieval Reference Number for UPI/IMPS) or `arn` (Acquirer Reference Number for cards) so customers can trace the credit with their bank.
+- `failed`: Refund failed (for example, closed bank account or expired card); Razorpay credits the amount back to your merchant balance or initiates an alternate payout link.
+</source>
+
+<source number=""3"" file=""tenants/globex/runbook-refund-stuck-processing.md"" section=""Refund Stuck in Processing &gt; Symptoms"">
 A customer refund remains in `PROCESSING` state in Globex's Order Management System (OMS) for more than 48 hours.
 </source>
 
-<source number=""2"" file=""tenants/globex/runbook-refund-stuck-processing.md"" section=""Refund Stuck in Processing &gt; Triage Steps"">
-1. Retrieve the `globex_refund_id` and `gateway_refund_id` from the OMS refund tab.
-2. Inspect the `globex-refund-poller` cron job logs (runs every 30 minutes) to see if status polling is failing with HTTP 429 rate limits.
-3. Query the gateway refund API directly to check the actual status (`pending`, `succeeded`, or `failed`).
-4. If the gateway shows `succeeded` with an ARN (Acquirer Reference Number), update the OMS record manually and send the ARN to the customer so they can trace it with their issuing bank.
-5. If the gateway shows `failed` due to an expired card, route the ticket to `globex-manual-payouts` for an alternate bank transfer.
+<source number=""4"" file=""public/stripe-disputes.md"" section=""Stripe Disputes and Chargebacks &gt; Dispute Lifecycle and Statuses"">
+- `warning_needs_response`: Early fraud warning or inquiry before a formal chargeback; you can refund the payment proactively to avoid a formal dispute fee.
+- `warning_under_review`: Evidence has been submitted for an inquiry.
+- `warning_closed`: Inquiry closed without escalating to a formal chargeback.
+- `needs_response`: Formal dispute requiring evidence submission before `evidence_details.due_by`.
+- `under_review`: Evidence has been submitted and is being evaluated by the issuing bank (typically takes 60–75 days).
+- `won`: The issuing bank ruled in your favor and returned the disputed funds (and fee, where eligible) to your Stripe balance.
+- `lost`: The issuing bank upheld the cardholder's claim; the disputed funds remain with the cardholder.
 </source>
 
-<source number=""3"" file=""tenants/globex/runbook-refund-stuck-processing.md"" section=""Refund Stuck in Processing &gt; Escalation"">
-- If more than 20 refunds are stuck in `PROCESSING` simultaneously, escalate to `#globex-payments-eng` to check gateway API health.
+<source number=""5"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Settlement Timing and Acquirer Reference Numbers"">
+- Card refunds typically take **5 to 10 business days** to appear on a customer's bank or card statement, depending on the issuing bank's processing speed.
+- Once the card network processes the refund, Stripe populates `destination_details.card.reference` with the **Acquirer Reference Number (ARN)** (when `reference_status` is `available`). Customers can give this ARN to their issuing bank to trace a delayed refund.
 </source>
-
-<source number=""4"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Standard Cycle"">
-Globex operates on a **T+2 business day** settlement cycle for domestic card payments and **T+4 business days** for international cards. Bank holidays shift the payout to the next business day.
-</source>
-
-<source number=""5"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Triage Steps"">
-1. Open the gateway Settlements dashboard and check the batch status (`processed`, `on_hold`, or `failed`).
-2. Check if Globex's rolling reserve threshold (5% of monthly GMV) was triggered due to a dispute spike.
-3. Verify the UTR / trace number in the `globex-treasury-recon` dashboard against the bank's incoming wire feed.
-4. If status is `on_hold`, check for pending KYC or compliance document requests in the gateway portal.
-5. Export the settlement batch CSV and attach it to a Jira ticket in the `GLX-FIN` project.
-</source>
-</sources>",True,"Claim 1: 'If the gateway status indicates the refund failed due to an expired or invalid card, you must route the ticket to the globex-manual-payouts team' is supported by Source 2 ('If the gateway shows failed due to an expired card, route the ticket to globex-manual-payouts'). The source mentions expired cards, and while the answer adds 'invalid' (which is not explicitly in the source), the instruction to route to the team remains faithful to the core directive regarding failed refunds. Claim 2: 'so they can process an alternate bank transfer' is supported by Source 2 ('for an alternate bank transfer').",,
-f004,globex settlement delayed past 2pm what are the triage and escalation steps,"Triage: 1. Check batch status (processed, on_hold, or failed) in the gateway Settlements dashboard [2]. 2. Check if the 5% monthly GMV rolling reserve threshold was triggered [2]. 3. Verify UTR/trace number in the globex-treasury-recon dashboard [2]. 4. If on_hold, check for pending KYC or compliance requests [2]. 5. Export the settlement batch CSV and attach it to a Jira ticket in the GLX-FIN project [2]. Escalation: If the delayed batch exceeds $25,000, you must escalate to the Globex Treasury Director within 2 hours of detection [1].","<sources>
+</sources>",True,"Step 1: Identify all claims in the answer. Claim 1: Stripe marks refund failure reason as `expired_or_canceled_card` when a card account is closed or expired because the issuer does not route credits to a replacement card (Source 1). Claim 2: Razorpay marks the refund as `failed` for closed bank accounts or expired cards and credits the amount back to the merchant balance or initiates an alternate payout link (Source 2). Claim 3: For Stripe, check the `failure_reason` field to confirm `expired_or_canceled_card` (Source 1). Claim 4: For Razorpay, note that the refund status is `failed` due to the closed account (Source 2). Claim 5: Handle returned funds credited back to merchant balance or via alternate payout link for Razorpay (Source 2). Step 2: Verify each claim against the sources. All claims are explicitly stated in Source 1 and Source 2. Step 3: passed = true.",,
+f004,globex settlement delayed past 2pm what are the triage and escalation steps,"Any delayed settlement batch exceeding $25,000 must be escalated to the Globex Treasury Director within 2 hours of detection [1]. 1. Open the gateway Settlements dashboard and check the batch status (`processed`, `on_hold`, or `failed`) [2]. 2. Check if Globex's rolling reserve threshold (5% of monthly GMV) was triggered due to a dispute spike [2]. 3. Verify the UTR / trace number in the `globex-treasury-recon` dashboard against the bank's incoming wire feed [2]. 4. If status is `on_hold`, check for pending KYC or compliance document requests in the gateway portal [2]. 5. Export the settlement batch CSV and attach it to a Jira ticket in the `GLX-FIN` project [2].","<sources>
 <source number=""1"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Escalation"">
 - Any delayed settlement batch exceeding $25,000 must be escalated to the Globex Treasury Director within 2 hours of detection.
 </source>
@@ -296,8 +876,8 @@ Expected bank payout has not arrived in Globex's primary operating account by 2:
 4. If the gateway shows `succeeded` with an ARN (Acquirer Reference Number), update the OMS record manually and send the ARN to the customer so they can trace it with their issuing bank.
 5. If the gateway shows `failed` due to an expired card, route the ticket to `globex-manual-payouts` for an alternate bank transfer.
 </source>
-</sources>",True,"The answer provides triage and escalation steps derived directly from the provided sources. 1. Checking batch status is supported by source 2. 2. Checking the 5% rolling reserve threshold is supported by source 2. 3. Verifying the UTR in the globex-treasury-recon dashboard is supported by source 2. 4. Checking KYC/compliance for 'on_hold' status is supported by source 2. 5. Exporting CSV to GLX-FIN Jira is supported by source 2. Escalation criteria (>$25,000, 2-hour window, Globex Treasury Director) are supported by source 1. All claims are verified.",,
-f005,"What Jira project do we attach delayed settlement CSVs to, and where do we route expired card refund failures?",Attach delayed settlement batch CSVs to the GLX-FIN Jira project [1]. Route refunds that failed due to an expired card to the globex-manual-payouts queue [2].,"<sources>
+</sources>",True,"Claim 1: Delayed settlement batch exceeding $25,000 must be escalated to the Globex Treasury Director within 2 hours of detection. Supported by source 1. Claim 2: Open gateway Settlements dashboard and check batch status (processed, on_hold, or failed). Supported by source 2. Claim 3: Check if Globex's rolling reserve threshold (5% of monthly GMV) was triggered due to a dispute spike. Supported by source 2. Claim 4: Verify the UTR / trace number in the globex-treasury-recon dashboard against the bank's incoming wire feed. Supported by source 2. Claim 5: If status is on_hold, check for pending KYC or compliance document requests in the gateway portal. Supported by source 2. Claim 6: Export the settlement batch CSV and attach it to a Jira ticket in the GLX-FIN project. Supported by source 2. All factual claims are faithful to the sources.",,
+f005,"What Jira project do we attach delayed settlement CSVs to, and where do we route expired card refund failures?","Attach delayed settlement CSVs to a Jira ticket in the `GLX-FIN` project [1], and route failed refunds due to an expired card to `globex-manual-payouts` for an alternate bank transfer [4].","<sources>
 <source number=""1"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Triage Steps"">
 1. Open the gateway Settlements dashboard and check the batch status (`processed`, `on_hold`, or `failed`).
 2. Check if Globex's rolling reserve threshold (5% of monthly GMV) was triggered due to a dispute spike.
@@ -306,7 +886,20 @@ f005,"What Jira project do we attach delayed settlement CSVs to, and where do we
 5. Export the settlement batch CSV and attach it to a Jira ticket in the `GLX-FIN` project.
 </source>
 
-<source number=""2"" file=""tenants/globex/runbook-refund-stuck-processing.md"" section=""Refund Stuck in Processing &gt; Triage Steps"">
+<source number=""2"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Refund Failure Reasons (`failure_reason`)"">
+- `lost_or_stolen_card`: The original card was reported lost or stolen and cannot accept credits.
+- `expired_or_canceled_card`: The original card account is closed or expired and the issuer does not route credits to a replacement card.
+- `charge_for_pending_refund_disputed`: The customer initiated a chargeback/dispute while the refund was still pending.
+- `declined`: The issuing bank or card network declined the refund credit.
+- `unknown`: The bank failed the refund without specifying a detailed reason.
+</source>
+
+<source number=""3"" file=""public/stripe-refunds.md"" section=""Stripe Refunds &gt; Settlement Timing and Acquirer Reference Numbers"">
+- Card refunds typically take **5 to 10 business days** to appear on a customer's bank or card statement, depending on the issuing bank's processing speed.
+- Once the card network processes the refund, Stripe populates `destination_details.card.reference` with the **Acquirer Reference Number (ARN)** (when `reference_status` is `available`). Customers can give this ARN to their issuing bank to trace a delayed refund.
+</source>
+
+<source number=""4"" file=""tenants/globex/runbook-refund-stuck-processing.md"" section=""Refund Stuck in Processing &gt; Triage Steps"">
 1. Retrieve the `globex_refund_id` and `gateway_refund_id` from the OMS refund tab.
 2. Inspect the `globex-refund-poller` cron job logs (runs every 30 minutes) to see if status polling is failing with HTTP 429 rate limits.
 3. Query the gateway refund API directly to check the actual status (`pending`, `succeeded`, or `failed`).
@@ -314,15 +907,7 @@ f005,"What Jira project do we attach delayed settlement CSVs to, and where do we
 5. If the gateway shows `failed` due to an expired card, route the ticket to `globex-manual-payouts` for an alternate bank transfer.
 </source>
 
-<source number=""3"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Escalation"">
+<source number=""5"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Escalation"">
 - Any delayed settlement batch exceeding $25,000 must be escalated to the Globex Treasury Director within 2 hours of detection.
 </source>
-
-<source number=""4"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Standard Cycle"">
-Globex operates on a **T+2 business day** settlement cycle for domestic card payments and **T+4 business days** for international cards. Bank holidays shift the payout to the next business day.
-</source>
-
-<source number=""5"" file=""tenants/globex/runbook-settlement-delays.md"" section=""Settlement Delays &gt; Symptoms"">
-Expected bank payout has not arrived in Globex's primary operating account by 2:00 PM local time on the scheduled payout date.
-</source>
-</sources>",True,"Claim 1: 'Attach delayed settlement batch CSVs to the GLX-FIN Jira project'. This is supported by Source 1, Step 5: 'Export the settlement batch CSV and attach it to a Jira ticket in the GLX-FIN project'. Claim 2: 'Route refunds that failed due to an expired card to the globex-manual-payouts queue'. This is supported by Source 2, Step 5: 'If the gateway shows failed due to an expired card, route the ticket to globex-manual-payouts for an alternate bank transfer'. Both claims are fully supported by the source text.",,
+</sources>",True,"Claim 1: Attach delayed settlement CSVs to a Jira ticket in the GLX-FIN project is supported by Source 1: 'Export the settlement batch CSV and attach it to a Jira ticket in the GLX-FIN project.' Claim 2: Route failed refunds due to an expired card to globex-manual-payouts for an alternate bank transfer is supported by Source 4: 'If the gateway shows failed due to an expired card, route the ticket to globex-manual-payouts for an alternate bank transfer.' Every factual claim is directly supported by the sources.",,

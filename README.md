@@ -83,3 +83,30 @@ flowchart LR
 | hybrid | | | | |
 | hybrid + rerank | | | | |
 | contextual / multi-query | | | | |
+
+
+
+## Week 3: Evaluation (how I know it works)
+
+```mermaid
+flowchart LR
+    A[Real questions] --> B[Traces]
+    B --> C[Error analysis:<br/>labeled failure taxonomy]
+    C --> D[Eval set<br/>47 items, 6 types]
+    D --> E[Retrieval metrics<br/>recall / MRR / nDCG]
+    D --> F[Generation metrics<br/>code checks + LLM judges]
+    F --> G[Judge calibration<br/>TPR / TNR vs my labels]
+    E --> H{CI gate}
+    F --> H
+    H -->|below threshold| I[PR blocked]
+    J[/ask in production] --> K[Traces + feedback]
+    K -->|failures become items| D
+```
+
+- **Eval set:** 47 human-curated items across lookup (17) / procedure (1) / vague (10) / multi-source (3) / unanswerable (8) / cross-tenant (8)
+- **Retrieval:** `hybrid+rerank` (production default) recall@5 0.90, MRR 0.86; `mmr` recall@5 1.00, MRR 0.81 (table in `reports/retrieval.md`)
+- **Generation (`rag_answer.v1`):** correctness 0.677 (21/31), faithfulness 1.000 (24/24), false refusals 0.226 (7/31), correct refusals 1.000 (16/16)
+- **LLM judge calibrated against my own labels (`32` rows):** TPR 100%, TNR 100% (`0` verdicts flipped across back-to-back runs)
+- **CI:** every PR runs the evals in GitHub Actions (Qdrant service + Ollama) and fails below thresholds (`evals/thresholds.json`)
+- **Online:** `trace_id` on every answer, tenant-checked feedback (`POST /feedback`), card numbers redacted (Luhn) before LLM/logs (`8/8` red-team checks passed)
+- Full report: [`reports/EVAL_REPORT.md`](reports/EVAL_REPORT.md)
